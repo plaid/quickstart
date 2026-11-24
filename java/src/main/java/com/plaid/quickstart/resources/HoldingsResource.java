@@ -4,9 +4,9 @@ import java.io.IOException;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
 
-import com.plaid.client.request.PlaidApi;
-import com.plaid.client.model.InvestmentsHoldingsGetRequest;
-import com.plaid.client.model.InvestmentsHoldingsGetResponse;
+import com.plaid.client.PlaidClient;
+import com.plaid.client.resources.investments.requests.InvestmentsHoldingsGetRequest;
+import com.plaid.client.types.InvestmentsHoldingsGetResponse;
 import com.plaid.quickstart.PlaidApiHelper;
 import com.plaid.quickstart.QuickstartApplication;
 
@@ -18,20 +18,21 @@ import jakarta.ws.rs.core.MediaType;
 @Path("/holdings")
 @Produces(MediaType.APPLICATION_JSON)
 public class HoldingsResource {
-  private final PlaidApi plaidClient;
+  private final PlaidClient plaidClient;
 
-  public HoldingsResource(PlaidApi plaidClient) {
+  public HoldingsResource(PlaidClient plaidClient) {
     this.plaidClient = plaidClient;
   }
 
   @GET
   public HoldingsResponse getAccounts() throws IOException {
 
-    InvestmentsHoldingsGetRequest request = new InvestmentsHoldingsGetRequest()
-    .accessToken(QuickstartApplication.accessToken);
+    InvestmentsHoldingsGetRequest request = InvestmentsHoldingsGetRequest.builder()
+    .accessToken(QuickstartApplication.accessToken)
+    .build();
 
     InvestmentsHoldingsGetResponse responseBody = PlaidApiHelper.callPlaid(
-      plaidClient.investmentsHoldingsGet(request));
+      () -> plaidClient.investments().getHoldings(request));
 
     return new HoldingsResponse(responseBody);
   }

@@ -1,15 +1,15 @@
 package com.plaid.quickstart.resources;
 
-import com.plaid.client.model.AddressData;
-import com.plaid.client.model.ClientUserIdentity;
-import com.plaid.client.model.ClientUserIdentityAddress;
-import com.plaid.client.model.ClientUserIdentityEmail;
-import com.plaid.client.model.ClientUserIdentityName;
-import com.plaid.client.model.ClientUserIdentityPhoneNumber;
-import com.plaid.client.model.ConsumerReportUserIdentity;
-import com.plaid.client.model.UserCreateRequest;
-import com.plaid.client.model.UserCreateResponse;
-import com.plaid.client.request.PlaidApi;
+import com.plaid.client.types.AddressData;
+import com.plaid.client.types.ClientUserIdentity;
+import com.plaid.client.types.ClientUserIdentityAddress;
+import com.plaid.client.types.ClientUserIdentityEmail;
+import com.plaid.client.types.ClientUserIdentityName;
+import com.plaid.client.types.ClientUserIdentityPhoneNumber;
+import com.plaid.client.types.ConsumerReportUserIdentity;
+import com.plaid.client.resources.user.requests.UserCreateRequest;
+import com.plaid.client.types.UserCreateResponse;
+import com.plaid.client.PlaidClient;
 import com.plaid.quickstart.PlaidApiException;
 import com.plaid.quickstart.PlaidApiHelper;
 import com.plaid.quickstart.QuickstartApplication;
@@ -27,10 +27,10 @@ import java.util.UUID;
 @Path("/create_user_token")
 @Produces(MediaType.APPLICATION_JSON)
 public class UserTokenResource {
-  private final PlaidApi plaidClient;
+  private final PlaidClient plaidClient;
   private final List<String> plaidProducts;
 
-  public UserTokenResource(PlaidApi plaidClient, List<String> plaidProducts) {
+  public UserTokenResource(PlaidClient plaidClient, List<String> plaidProducts) {
     this.plaidClient = plaidClient;
     this.plaidProducts = plaidProducts;
   }
@@ -41,38 +41,43 @@ public class UserTokenResource {
   public UserCreateResponse createUserToken() throws IOException {
     String clientUserId = "user_" + UUID.randomUUID();
 
-    UserCreateRequest userCreateRequest = new UserCreateRequest()
+    UserCreateRequest._FinalStage userCreateRequest = UserCreateRequest.builder()
       // Typically, this will be a user ID number from your application.
       .clientUserId(clientUserId);
 
     if (plaidProducts.stream().anyMatch(product -> product.startsWith("cra_"))) {
       // Try with Identity field first (new-style)
-      ClientUserIdentityName name = new ClientUserIdentityName()
+      ClientUserIdentityName name = ClientUserIdentityName.builder()
         .givenName("Harry")
-        .familyName("Potter");
+        .familyName("Potter")
+        .build();
 
-      ClientUserIdentityPhoneNumber phoneNumber = new ClientUserIdentityPhoneNumber()
+      ClientUserIdentityPhoneNumber phoneNumber = ClientUserIdentityPhoneNumber.builder()
         .data("+16174567890")
-        .primary(true);
+        .primary(true)
+        .build();
 
-      ClientUserIdentityEmail email = new ClientUserIdentityEmail()
+      ClientUserIdentityEmail email = ClientUserIdentityEmail.builder()
         .data("harrypotter@example.com")
-        .primary(true);
+        .primary(true)
+        .build();
 
-      ClientUserIdentityAddress address = new ClientUserIdentityAddress()
+      ClientUserIdentityAddress address = ClientUserIdentityAddress.builder()
+        .country("US")
+        .primary(true)
         .street1("4 Privet Drive")
         .city("New York")
         .region("NY")
         .postalCode("11111")
-        .country("US")
-        .primary(true);
+        .build();
 
-      ClientUserIdentity identity = new ClientUserIdentity()
+      ClientUserIdentity identity = ClientUserIdentity.builder()
         .name(name)
         .dateOfBirth(LocalDate.parse("1980-07-31"))
         .phoneNumbers(Arrays.asList(phoneNumber))
         .emails(Arrays.asList(email))
-        .addresses(Arrays.asList(address));
+        .addresses(Arrays.asList(address))
+        .build();
 
       userCreateRequest.identity(identity);
     }
@@ -80,40 +85,42 @@ public class UserTokenResource {
     UserCreateResponse responseBody;
     try {
       responseBody = PlaidApiHelper.callPlaid(
-        plaidClient.userCreate(userCreateRequest, null));
+        () -> plaidClient.user().create(userCreateRequest.build()));
     } catch (PlaidApiException e) {
       // If the error is INVALID_FIELD for CRA products, retry with legacy identity format
       String errorMessage = e.getErrorResponse().toString();
       if (errorMessage.contains("INVALID_FIELD") &&
           plaidProducts.stream().anyMatch(product -> product.startsWith("cra_"))) {
-        UserCreateRequest retryRequest = new UserCreateRequest()
+        UserCreateRequest._FinalStage retryRequest = UserCreateRequest.builder()
           .clientUserId(clientUserId);
 
-        AddressData addressData = new AddressData()
+        AddressData addressData = AddressData.builder()
           .city("New York")
           .region("NY")
           .street("4 Privet Drive")
           .postalCode("11111")
-          .country("US");
+          .country("US")
+          .build();
 
-        retryRequest.consumerReportUserIdentity(new ConsumerReportUserIdentity()
-          .dateOfBirth(LocalDate.parse("1980-07-31"))
+        retryRequest.consumerReportUserIdentity(ConsumerReportUserIdentity.builder()
           .firstName("Harry")
           .lastName("Potter")
+          .primaryAddress(addressData)
+          .dateOfBirth(LocalDate.parse("1980-07-31"))
           .phoneNumbers(Arrays.asList("+16174567890"))
           .emails(List.of("harrypotter@example.com"))
-          .primaryAddress(addressData));
+          .build());
 
         responseBody = PlaidApiHelper.callPlaid(
-          plaidClient.userCreate(retryRequest, null));
+          () -> plaidClient.user().create(retryRequest.build()));
       } else {
         throw e;
       }
     }
 
     // Store both user_token and user_id
-    if (responseBody.getUserToken() != null) {
-      QuickstartApplication.userToken = responseBody.getUserToken();
+    if (responseBody.getUserToken().isPresent()) {
+      QuickstartApplication.userToken = responseBody.getUserToken().get();
     }
     if (responseBody.getUserId() != null) {
       QuickstartApplication.userId = responseBody.getUserId();

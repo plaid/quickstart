@@ -1,18 +1,18 @@
 package com.plaid.quickstart.resources;
 
 import java.io.IOException;
+import java.io.InputStream;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
-import com.plaid.client.request.PlaidApi;
-import com.plaid.client.model.AssetReportCreateRequest;
-import com.plaid.client.model.AssetReportCreateResponse;
-import com.plaid.client.model.AssetReportGetRequest;
-import com.plaid.client.model.AssetReportGetResponse;
-import com.plaid.client.model.AssetReportPDFGetRequest;
+import com.plaid.client.PlaidClient;
+import com.plaid.client.resources.assetreport.requests.AssetReportCreateRequest;
+import com.plaid.client.types.AssetReportCreateResponse;
+import com.plaid.client.resources.assetreport.requests.AssetReportGetRequest;
+import com.plaid.client.types.AssetReportGetResponse;
+import com.plaid.client.resources.assetreport.requests.AssetReportPdfGetRequest;
 import com.plaid.quickstart.PlaidApiException;
 import com.plaid.quickstart.PlaidApiHelper;
 import com.plaid.quickstart.QuickstartApplication;
-import okhttp3.ResponseBody;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -26,9 +26,9 @@ import jakarta.ws.rs.core.MediaType;
 @Path("/assets")
 @Produces(MediaType.APPLICATION_JSON)
 public class AssetsResource {
-  private final PlaidApi plaidClient;
+  private final PlaidClient plaidClient;
 
-  public AssetsResource(PlaidApi plaidClient) {
+  public AssetsResource(PlaidClient plaidClient) {
     this.plaidClient = plaidClient;
   }
 
@@ -37,23 +37,25 @@ public class AssetsResource {
     ArrayList<String> accessTokens = new ArrayList<>();
     accessTokens.add(QuickstartApplication.accessToken);
 
-    AssetReportCreateRequest assetReportCreateRequest = new AssetReportCreateRequest()
+    AssetReportCreateRequest assetReportCreateRequest = AssetReportCreateRequest.builder()
+      .daysRequested(10)
       .accessTokens(accessTokens)
-      .daysRequested(10);
+      .build();
 
     AssetReportCreateResponse assetReportCreateResponseBody = PlaidApiHelper.callPlaid(
-      plaidClient.assetReportCreate(assetReportCreateRequest));
+      () -> plaidClient.assetReport().create(assetReportCreateRequest));
 
     String assetReportToken = assetReportCreateResponseBody.getAssetReportToken();
-    AssetReportGetRequest assetReportGetRequest = new AssetReportGetRequest()
-      .assetReportToken(assetReportToken);
+    AssetReportGetRequest assetReportGetRequest = AssetReportGetRequest.builder()
+      .assetReportToken(assetReportToken)
+      .build();
 
     // In a real integration, we would wait for a webhook rather than polling like this
     AssetReportGetResponse assetReportGetResponseBody = null;
     for (int i = 0; i <= 20; i++) {
       try {
         assetReportGetResponseBody = PlaidApiHelper.callPlaid(
-          plaidClient.assetReportGet(assetReportGetRequest));
+          () -> plaidClient.assetReport().get(assetReportGetRequest));
         break;
       } catch (PlaidApiException e) {
         @SuppressWarnings("unchecked")
@@ -75,13 +77,15 @@ public class AssetsResource {
       }
     }
 
-    AssetReportPDFGetRequest assetReportPDFGetRequest = new AssetReportPDFGetRequest()
-      .assetReportToken(assetReportToken);
+    AssetReportPdfGetRequest assetReportPDFGetRequest = AssetReportPdfGetRequest.builder()
+      .assetReportToken(assetReportToken)
+      .build();
 
-    ResponseBody assetReportPDFGetResponseBody = PlaidApiHelper.callPlaid(
-      plaidClient.assetReportPdfGet(assetReportPDFGetRequest));
-
-    String pdf = Base64.getEncoder().encodeToString(assetReportPDFGetResponseBody.bytes());
+    String pdf;
+    try (InputStream assetReportPDFGetResponseBody = PlaidApiHelper.callPlaid(
+      () -> plaidClient.assetReport().getPdf(assetReportPDFGetRequest))) {
+      pdf = Base64.getEncoder().encodeToString(assetReportPDFGetResponseBody.readAllBytes());
+    }
     Map<String, Object> responseMap = new HashMap<>();
     responseMap.put("json", assetReportGetResponseBody.getReport());
     responseMap.put("pdf", pdf);

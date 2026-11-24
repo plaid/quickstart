@@ -1,15 +1,15 @@
 package com.plaid.quickstart.resources;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
-import com.plaid.client.model.ConsumerReportPermissiblePurpose;
-import com.plaid.client.model.CountryCode;
-import com.plaid.client.model.LinkTokenCreateRequest;
-import com.plaid.client.model.LinkTokenCreateRequestCraOptions;
-import com.plaid.client.model.LinkTokenCreateRequestStatements;
-import com.plaid.client.model.LinkTokenCreateRequestUser;
-import com.plaid.client.model.LinkTokenCreateResponse;
-import com.plaid.client.model.Products;
-import com.plaid.client.request.PlaidApi;
+import com.plaid.client.types.ConsumerReportPermissiblePurpose;
+import com.plaid.client.types.CountryCode;
+import com.plaid.client.resources.link.requests.LinkTokenCreateRequest;
+import com.plaid.client.types.LinkTokenCreateRequestCraOptions;
+import com.plaid.client.types.LinkTokenCreateRequestStatements;
+import com.plaid.client.types.LinkTokenCreateRequestUser;
+import com.plaid.client.types.LinkTokenCreateResponse;
+import com.plaid.client.types.Products;
+import com.plaid.client.PlaidClient;
 import com.plaid.quickstart.PlaidApiHelper;
 import com.plaid.quickstart.QuickstartApplication;
 
@@ -22,16 +22,17 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
+import java.util.Optional;
 
 @Path("/create_link_token")
 @Produces(MediaType.APPLICATION_JSON)
 public class LinkTokenResource {
-  private final PlaidApi plaidClient;
+  private final PlaidClient plaidClient;
   private final List<String> plaidProducts;
   private final List<String> countryCodes;
   private final String redirectUri;
 
-  public LinkTokenResource(PlaidApi plaidClient, List<String> plaidProducts,
+  public LinkTokenResource(PlaidClient plaidClient, List<String> plaidProducts,
     List<String> countryCodes, String redirectUri) {
     this.plaidClient = plaidClient;
     this.plaidProducts = plaidProducts;
@@ -52,33 +53,35 @@ public class LinkTokenResource {
     
 
     String clientUserId = Long.toString((new Date()).getTime());
-    LinkTokenCreateRequestUser user = new LinkTokenCreateRequestUser()
-		.clientUserId(clientUserId);
+    LinkTokenCreateRequestUser user = LinkTokenCreateRequestUser.builder()
+		.clientUserId(clientUserId)
+		.build();
 
     List<Products> correctedPlaidProducts = new ArrayList<>();
     for (int i = 0; i < this.plaidProducts.size(); i++){
-      correctedPlaidProducts.add(Products.fromValue(this.plaidProducts.get(i)));
+      correctedPlaidProducts.add(Products.valueOf(this.plaidProducts.get(i)));
     }
 
     List<CountryCode> correctedCountryCodes = new ArrayList<>();
     for (int i = 0; i < this.countryCodes.size(); i++){
-      correctedCountryCodes.add(CountryCode.fromValue(this.countryCodes.get(i)));
+      correctedCountryCodes.add(CountryCode.valueOf(this.countryCodes.get(i)));
     }
 
 
-		LinkTokenCreateRequest request = new LinkTokenCreateRequest()
-			.user(user)
+		LinkTokenCreateRequest._FinalStage request = LinkTokenCreateRequest.builder()
 			.clientName("Quickstart Client")
+			.language("en")
+			.user(user)
 			.products(correctedPlaidProducts)
 			.countryCodes(correctedCountryCodes)
-			.language("en")
       .redirectUri(this.redirectUri);
 
     if (correctedPlaidProducts.contains(Products.STATEMENTS)) {
-      LinkTokenCreateRequestStatements statementsConfig = new LinkTokenCreateRequestStatements()
+      LinkTokenCreateRequestStatements statementsConfig = LinkTokenCreateRequestStatements.builder()
         .startDate(LocalDate.now().minusDays(30))
-        .endDate(LocalDate.now());
-      request.setStatements(statementsConfig);
+        .endDate(LocalDate.now())
+        .build();
+      request.statements(statementsConfig);
     }
 
     if (plaidProducts.stream().anyMatch(product -> product.startsWith("cra_"))) {
@@ -89,16 +92,17 @@ public class LinkTokenResource {
       } else if (QuickstartApplication.userId != null) {
         request.userId(QuickstartApplication.userId);
         // Remove user object when using user_id
-        request.user(null);
+        request.user(Optional.empty());
       }
       request.consumerReportPermissiblePurpose(ConsumerReportPermissiblePurpose.ACCOUNT_REVIEW_CREDIT);
-      LinkTokenCreateRequestCraOptions options = new LinkTokenCreateRequestCraOptions();
-      options.daysRequested(60);
+      LinkTokenCreateRequestCraOptions options = LinkTokenCreateRequestCraOptions.builder()
+        .daysRequested(60)
+        .build();
       request.craOptions(options);
     }
 
     LinkTokenCreateResponse responseBody = PlaidApiHelper.callPlaid(
-      plaidClient.linkTokenCreate(request));
+      () -> plaidClient.link().createToken(request.build()));
     return new LinkToken(responseBody.getLinkToken());
   }
 }

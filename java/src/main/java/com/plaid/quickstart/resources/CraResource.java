@@ -1,31 +1,31 @@
 
 package com.plaid.quickstart.resources;
 
-import com.plaid.client.model.CraCheckReportBaseReportGetRequest;
-import com.plaid.client.model.CraCheckReportBaseReportGetResponse;
-import com.plaid.client.model.CraCheckReportIncomeInsightsGetRequest;
-import com.plaid.client.model.CraCheckReportIncomeInsightsGetResponse;
-import com.plaid.client.model.CraCheckReportPDFGetRequest;
-import com.plaid.client.model.CraCheckReportPartnerInsightsGetRequest;
-import com.plaid.client.model.CraCheckReportPartnerInsightsGetResponse;
-import com.plaid.client.model.CraPDFAddOns;
-import com.plaid.client.request.PlaidApi;
+import com.plaid.client.resources.checkreport.requests.CraCheckReportBaseReportGetRequest;
+import com.plaid.client.types.CraCheckReportBaseReportGetResponse;
+import com.plaid.client.resources.checkreport.requests.CraCheckReportIncomeInsightsGetRequest;
+import com.plaid.client.types.CraCheckReportIncomeInsightsGetResponse;
+import com.plaid.client.resources.checkreport.requests.CraCheckReportPdfGetRequest;
+import com.plaid.client.resources.checkreport.requests.CraCheckReportPartnerInsightsGetRequest;
+import com.plaid.client.types.CraCheckReportPartnerInsightsGetResponse;
+import com.plaid.client.types.CraPdfAddOns;
+import com.plaid.client.PlaidClient;
 import com.plaid.quickstart.PlaidApiException;
 import com.plaid.quickstart.PlaidApiHelper;
 import com.plaid.quickstart.QuickstartApplication;
 
 import com.google.common.base.Throwables;
-import okhttp3.ResponseBody;
-import retrofit2.Call;
-import retrofit2.Response;
 
 import java.util.Map;
+import java.util.function.Supplier;
 
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.core.MediaType;
 import java.io.IOException;
+import java.io.InputStream;
+import java.util.Arrays;
 import java.util.Base64;
 import java.util.HashMap;
 import java.util.Map;
@@ -33,9 +33,9 @@ import java.util.Map;
 @Produces(MediaType.APPLICATION_JSON)
 @Path("/cra")
 public class CraResource {
-  private final PlaidApi plaidClient;
+  private final PlaidClient plaidClient;
 
-  public CraResource(PlaidApi plaidClient) {
+  public CraResource(PlaidClient plaidClient) {
     this.plaidClient = plaidClient;
   }
 
@@ -45,27 +45,28 @@ public class CraResource {
   @GET
   @Path("/get_base_report")
   public Map getBaseReport() throws IOException {
-    CraCheckReportBaseReportGetRequest request = new CraCheckReportBaseReportGetRequest();
+    CraCheckReportBaseReportGetRequest.Builder request = CraCheckReportBaseReportGetRequest.builder();
     // Use user_token if available, otherwise use user_id
     if (QuickstartApplication.userToken != null) {
-      request.setUserToken(QuickstartApplication.userToken);
+      request.userToken(QuickstartApplication.userToken);
     } else if (QuickstartApplication.userId != null) {
-      request.setUserId(QuickstartApplication.userId);
+      request.userId(QuickstartApplication.userId);
     }
     CraCheckReportBaseReportGetResponse baseReportResponse = pollWithRetries(
-      plaidClient.craCheckReportBaseReportGet(request));
+      () -> plaidClient.checkReport().getBaseReport(request.build()));
 
-    CraCheckReportPDFGetRequest pdfRequest = new CraCheckReportPDFGetRequest();
+    CraCheckReportPdfGetRequest.Builder pdfRequest = CraCheckReportPdfGetRequest.builder();
     // Use user_token if available, otherwise use user_id
     if (QuickstartApplication.userToken != null) {
-      pdfRequest.setUserToken(QuickstartApplication.userToken);
+      pdfRequest.userToken(QuickstartApplication.userToken);
     } else if (QuickstartApplication.userId != null) {
-      pdfRequest.setUserId(QuickstartApplication.userId);
+      pdfRequest.userId(QuickstartApplication.userId);
     }
-    ResponseBody pdfResponseBody = PlaidApiHelper.callPlaid(
-      plaidClient.craCheckReportPdfGet(pdfRequest));
-
-    String pdfBase64 = Base64.getEncoder().encodeToString(pdfResponseBody.bytes());
+    String pdfBase64;
+    try (InputStream pdfResponseBody = PlaidApiHelper.callPlaid(
+      () -> plaidClient.checkReport().getPdf(pdfRequest.build()))) {
+      pdfBase64 = Base64.getEncoder().encodeToString(pdfResponseBody.readAllBytes());
+    }
 
     Map<String, Object> responseMap = new HashMap<>();
     responseMap.put("report", baseReportResponse.getReport());
@@ -81,31 +82,32 @@ public class CraResource {
   @GET
   @Path("/get_income_insights")
   public Map getIncomeInsights() throws IOException {
-    CraCheckReportIncomeInsightsGetRequest request = new CraCheckReportIncomeInsightsGetRequest();
+    CraCheckReportIncomeInsightsGetRequest.Builder request = CraCheckReportIncomeInsightsGetRequest.builder();
     // Use user_token if available, otherwise use user_id
     if (QuickstartApplication.userToken != null) {
-      request.setUserToken(QuickstartApplication.userToken);
+      request.userToken(QuickstartApplication.userToken);
     } else if (QuickstartApplication.userId != null) {
-      request.setUserId(QuickstartApplication.userId);
+      request.userId(QuickstartApplication.userId);
     }
     CraCheckReportIncomeInsightsGetResponse incomeInsightsResponse = pollWithRetries(
-      plaidClient.craCheckReportIncomeInsightsGet(request));
+      () -> plaidClient.checkReport().getIncomeInsights(request.build()));
 
-    CraCheckReportPDFGetRequest pdfRequest = new CraCheckReportPDFGetRequest();
+    CraCheckReportPdfGetRequest.Builder pdfRequest = CraCheckReportPdfGetRequest.builder();
     // Use user_token if available, otherwise use user_id
     if (QuickstartApplication.userToken != null) {
-      pdfRequest.setUserToken(QuickstartApplication.userToken);
+      pdfRequest.userToken(QuickstartApplication.userToken);
     } else if (QuickstartApplication.userId != null) {
-      pdfRequest.setUserId(QuickstartApplication.userId);
+      pdfRequest.userId(QuickstartApplication.userId);
     }
-    pdfRequest.addAddOnsItem(CraPDFAddOns.INCOME_INSIGHTS);
-    ResponseBody pdfResponseBody = PlaidApiHelper.callPlaid(
-      plaidClient.craCheckReportPdfGet(pdfRequest));
-
-    String pdfBase64 = Base64.getEncoder().encodeToString(pdfResponseBody.bytes());
+    pdfRequest.addOns(Arrays.asList(CraPdfAddOns.CRA_INCOME_INSIGHTS));
+    String pdfBase64;
+    try (InputStream pdfResponseBody = PlaidApiHelper.callPlaid(
+      () -> plaidClient.checkReport().getPdf(pdfRequest.build()))) {
+      pdfBase64 = Base64.getEncoder().encodeToString(pdfResponseBody.readAllBytes());
+    }
 
     Map<String, Object> responseMap = new HashMap<>();
-    responseMap.put("report", incomeInsightsResponse.getReport());
+    responseMap.put("report", incomeInsightsResponse.getReport().orElse(null));
     responseMap.put("pdf", pdfBase64);
     return responseMap;
   }
@@ -115,14 +117,14 @@ public class CraResource {
   @GET
   @Path("/get_partner_insights")
   public CraCheckReportPartnerInsightsGetResponse getPartnerInsights() throws IOException {
-    CraCheckReportPartnerInsightsGetRequest request = new CraCheckReportPartnerInsightsGetRequest();
+    CraCheckReportPartnerInsightsGetRequest.Builder request = CraCheckReportPartnerInsightsGetRequest.builder();
     // Use user_token if available, otherwise use user_id
     if (QuickstartApplication.userToken != null) {
-      request.setUserToken(QuickstartApplication.userToken);
+      request.userToken(QuickstartApplication.userToken);
     } else if (QuickstartApplication.userId != null) {
-      request.setUserId(QuickstartApplication.userId);
+      request.userId(QuickstartApplication.userId);
     }
-    return pollWithRetries(plaidClient.craCheckReportPartnerInsightsGet(request));
+    return pollWithRetries(() -> plaidClient.checkReport().getPartnerInsights(request.build()));
   }
 
   // Since this quickstart does not support webhooks, this function can be used to
@@ -131,12 +133,10 @@ public class CraResource {
   // For a webhook example, see
   // https://github.com/plaid/tutorial-resources or
   // https://github.com/plaid/pattern
-  private <T> T pollWithRetries(Call<T> requestCallback) throws IOException {
+  private <T> T pollWithRetries(Supplier<T> requestCallback) throws IOException {
     for (int i = 0; i <= 20; i++) {
-      // Clone the call for each retry since Retrofit calls can only be executed once
-      Call<T> call = i == 0 ? requestCallback : requestCallback.clone();
       try {
-        return PlaidApiHelper.callPlaid(call);
+        return PlaidApiHelper.callPlaid(requestCallback);
       } catch (PlaidApiException e) {
         Map<String, Object> error = (Map<String, Object>) e.getErrorResponse().get("error");
         boolean isProductNotReady = error != null && "PRODUCT_NOT_READY".equals(error.get("error_code"));

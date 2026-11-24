@@ -2,20 +2,20 @@ package com.plaid.quickstart.resources;
 
 import java.io.IOException;
 
-import com.plaid.client.request.PlaidApi;
-import com.plaid.client.model.PaymentAmount;
-import com.plaid.client.model.PaymentAmountCurrency;
-import com.plaid.client.model.Products;
-import com.plaid.client.model.CountryCode;
-import com.plaid.client.model.PaymentInitiationPaymentCreateRequest;
-import com.plaid.client.model.PaymentInitiationPaymentCreateResponse;
-import com.plaid.client.model.LinkTokenCreateRequest;
-import com.plaid.client.model.LinkTokenCreateRequestUser;
-import com.plaid.client.model.LinkTokenCreateResponse;
-import com.plaid.client.model.PaymentInitiationRecipientCreateResponse;
-import com.plaid.client.model.PaymentInitiationAddress;
-import com.plaid.client.model.PaymentInitiationRecipientCreateRequest;
-import com.plaid.client.model.LinkTokenCreateRequestPaymentInitiation;
+import com.plaid.client.PlaidClient;
+import com.plaid.client.types.PaymentAmount;
+import com.plaid.client.types.PaymentAmountCurrency;
+import com.plaid.client.types.Products;
+import com.plaid.client.types.CountryCode;
+import com.plaid.client.resources.paymentinitiation.requests.PaymentInitiationPaymentCreateRequest;
+import com.plaid.client.types.PaymentInitiationPaymentCreateResponse;
+import com.plaid.client.resources.link.requests.LinkTokenCreateRequest;
+import com.plaid.client.types.LinkTokenCreateRequestUser;
+import com.plaid.client.types.LinkTokenCreateResponse;
+import com.plaid.client.types.PaymentInitiationRecipientCreateResponse;
+import com.plaid.client.types.PaymentInitiationAddress;
+import com.plaid.client.resources.paymentinitiation.requests.PaymentInitiationRecipientCreateRequest;
+import com.plaid.client.types.LinkTokenCreateRequestPaymentInitiation;
 import com.plaid.quickstart.PlaidApiHelper;
 import com.plaid.quickstart.QuickstartApplication;
 
@@ -31,10 +31,10 @@ import jakarta.ws.rs.core.MediaType;
 @Path("/create_link_token_for_payment")
 @Produces(MediaType.APPLICATION_JSON)
 public class LinkTokenWithPaymentResource {
-  private final PlaidApi plaidClient;
+  private final PlaidClient plaidClient;
   private final String redirectUri;
 
-  public LinkTokenWithPaymentResource(PlaidApi plaidClient, List<String> plaidProducts,
+  public LinkTokenWithPaymentResource(PlaidClient plaidClient, List<String> plaidProducts,
     List<String> countryCodes, String redirectUri) {
     this.plaidClient = plaidClient;
     this.redirectUri = redirectUri;
@@ -42,61 +42,68 @@ public class LinkTokenWithPaymentResource {
 
   @POST public LinkTokenResource.LinkToken getLinkToken() throws IOException {
 
-    PaymentInitiationAddress address = new PaymentInitiationAddress()
-    .street(Arrays.asList("Street Name 999"))
+    PaymentInitiationAddress address = PaymentInitiationAddress.builder()
     .city("City")
     .postalCode("99999")
-    .country("GB");
+    .country("GB")
+    .street(Arrays.asList("Street Name 999"))
+    .build();
 
-    PaymentInitiationRecipientCreateRequest recipientCreateRequest = new PaymentInitiationRecipientCreateRequest()
+    PaymentInitiationRecipientCreateRequest recipientCreateRequest = PaymentInitiationRecipientCreateRequest.builder()
       .name("Jonathan Doe")
       .iban("GB33BUKB20201555555555")
-      .address(address);
+      .address(address)
+      .build();
 
 
     PaymentInitiationRecipientCreateResponse recipientResponseBody = PlaidApiHelper.callPlaid(
-      this.plaidClient.paymentInitiationRecipientCreate(recipientCreateRequest));
+      () -> this.plaidClient.paymentInitiation().createRecipient(recipientCreateRequest));
 
     String recipientId = recipientResponseBody.getRecipientId();
 
-    PaymentAmount amount = new PaymentAmount()
+    PaymentAmount amount = PaymentAmount.builder()
     .currency(PaymentAmountCurrency.GBP)
-    .value(999.99);
+    .value(999.99)
+    .build();
 
-    PaymentInitiationPaymentCreateRequest paymentCreateRequest = new PaymentInitiationPaymentCreateRequest()
+    PaymentInitiationPaymentCreateRequest paymentCreateRequest = PaymentInitiationPaymentCreateRequest.builder()
       .recipientId(recipientId)
       .reference("reference")
-      .amount(amount);
+      .amount(amount)
+      .build();
 
     PaymentInitiationPaymentCreateResponse paymentResponseBody = PlaidApiHelper.callPlaid(
-      plaidClient.paymentInitiationPaymentCreate(paymentCreateRequest));
+      () -> plaidClient.paymentInitiation().createPayment(paymentCreateRequest));
 
     String paymentId = paymentResponseBody.getPaymentId();
      QuickstartApplication.paymentId = paymentId;
 
-    LinkTokenCreateRequestPaymentInitiation paymentInitiation = new LinkTokenCreateRequestPaymentInitiation()
-      .paymentId(paymentId);
+    LinkTokenCreateRequestPaymentInitiation paymentInitiation = LinkTokenCreateRequestPaymentInitiation.builder()
+      .paymentId(paymentId)
+      .build();
 
     // This should correspond to a unique id for the current user.
     // Typically, this will be a user ID number from your application.
     // Personally identifiable information, such as an email address or phone number, should not be used here.
     String clientUserId = Long.toString((new Date()).getTime());
-    LinkTokenCreateRequestUser user = new LinkTokenCreateRequestUser()
-		.clientUserId(clientUserId);
+    LinkTokenCreateRequestUser user = LinkTokenCreateRequestUser.builder()
+		.clientUserId(clientUserId)
+		.build();
 
-		LinkTokenCreateRequest request = new LinkTokenCreateRequest()
-			.user(user)
+		LinkTokenCreateRequest request = LinkTokenCreateRequest.builder()
 			.clientName("Quickstart Client")
+			.language("en")
+			.user(user)
       // The 'payment_initiation' product has to be the only element in the 'products' list.
 			.products(Arrays.asList(Products.PAYMENT_INITIATION))
       // Institutions from all listed countries will be shown.
 			.countryCodes(Arrays.asList(CountryCode.GB))
-			.language("en")
       .redirectUri(this.redirectUri)
-      .paymentInitiation(paymentInitiation);
+      .paymentInitiation(paymentInitiation)
+      .build();
 
     LinkTokenCreateResponse responseBody = PlaidApiHelper.callPlaid(
-      plaidClient.linkTokenCreate(request));
+      () -> plaidClient.link().createToken(request));
     return new LinkTokenResource.LinkToken(responseBody.getLinkToken());
   }
 }
