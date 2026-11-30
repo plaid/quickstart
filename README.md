@@ -209,19 +209,19 @@ and print the URL it chose.
 
 ## Connecting your own bank account
 
-Using your own bank account requires Production access, through either [full Production approval](https://dashboard.plaid.com/overview/production) or a [Trial plan](https://plaid.com/docs/account/billing/#trial-plans).
+Linking your own bank account requires Production access, which you can get through [full Production approval](https://dashboard.plaid.com/overview/production) or a [Trial plan](https://plaid.com/docs/account/billing/#trial-plans).
 
 > [!WARNING]
-> The Quickstart doesn't save access tokens, so restarting the backend loses access to the Item you linked. When using the Quickstart in Production, copy the `access_token` the Quickstart shows after you link an account. Without it, you can't call `/item/remove`. On a paid plan, Plaid keeps billing the Item for subscription products such as Transactions. On a Trial plan, the Item still counts toward your limit of 10.
+> The Quickstart doesn't save access tokens, so restarting the backend loses access to the Item you linked. In Production, copy the `access_token` shown after you link an account. Without it, you can't call `/item/remove`, and on a paid plan Plaid keeps billing the Item for subscription products such as Transactions.
 
 ### Using a Trial plan
 
 A Trial plan allows only 10 Items, and every Item counts, including duplicates and Items you remove or lose the access token for.
 
-To set up the Quickstart on a Trial plan with the Plaid CLI:
+To set up the Quickstart on a Trial plan with the [Plaid CLI](#setup-with-the-plaid-cli-optional):
 
 ```bash
-plaid trial    # opens the Trial plan form in your browser
+plaid trial    # opens the Trial plan form and waits for approval
 plaid samples create quickstart --env production --language node
 ```
 
@@ -258,7 +258,7 @@ If you get a "Connectivity not supported" error after selecting a financial inst
 
 ### "You need to update your app" or "institution not supported"
 
-If you get a "You need to update your app" or "institution not supported" error after selecting a financial institution in Link, you're probably running the Quickstart in Production and linking an institution, such as Chase or Wells Fargo, that requires an OAuth-based connection. OAuth connections to US-based institutions in Production require Production access, through either [full Production approval](https://dashboard.plaid.com/overview/production) or a [Trial plan](https://dashboard.plaid.com/trial-plan). With full Production approval, some institutions require additional approvals. For the required steps and your OAuth enablement status, see the [OAuth institutions page](https://dashboard.plaid.com/activity/status/oauth-institutions).
+If you get a "You need to update your app" or "institution not supported" error after selecting a financial institution in Link, you're probably running the Quickstart in Production and linking an institution that uses OAuth, such as Chase or Wells Fargo. With full Production approval, some of these institutions need their own approval before you can connect to them. The [OAuth institutions page](https://dashboard.plaid.com/activity/status/oauth-institutions) shows your status for each one and the steps to get it.
 
 ### "oauth uri does not contain a valid oauth_state_id query parameter"
 
