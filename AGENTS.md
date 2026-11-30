@@ -4,7 +4,7 @@ This repo is Plaid's Quickstart: a React frontend and five equivalent backends (
 
 ## The minimum integration
 
-Four pieces. The rest of the backends (Transfer, Plaid Check, Payment Initiation, Signal, Income and others) covers optional products. Leave it out unless the user asks for that product.
+Four pieces. Everything else in the backends (Transfer, Plaid Check, Payment Initiation, Signal, Income and others) is for optional products. Leave it out unless the user asks for one.
 
 1. **Create a link_token** on the server (`/link/token/create`) and return it to the frontend.
 2. **Open Link** in the frontend with that token. `onSuccess` gives a `public_token`; send it to the server.
@@ -25,7 +25,7 @@ Piece 2 is `const Link` in `frontend/src/Components/Link/index.tsx` (`react-plai
 
 - **One token per server.** The backends keep the `access_token` in a module-level variable because the Quickstart has one local user and no database. A real app stores one per Item, tied to its user, server-side and encrypted at rest.
 - **Returning the token to the browser.** Every backend's `/api/set_access_token` sends the `access_token` back so the demo can display it. Return only what the frontend needs, such as a success flag.
-- **Token logging.** Node and Ruby print the whole exchange response, and Java and Go log the `public_token` and `access_token`. Keep tokens out of logs.
+- **Token logging.** Node and Ruby print every API response, including the token exchange, and Java and Go log the `public_token` and `access_token`. Keep tokens out of logs.
 - **`.env` in production.** Production secrets belong in the app's secret store.
 - **`PLAID_PRODUCTS` from the environment.** Hard-code the products your app needs.
 
@@ -39,7 +39,7 @@ Install the latest official SDK from the package registry, not a version you rem
 
 ## Docs
 
-Every docs page has a markdown version at its URL plus `index.html.md`, and [llms.txt](https://plaid.com/docs/llms.txt) indexes them. Before building past the four pieces, read:
+Every docs page has a markdown version: add `index.html.md` to its URL, as in `https://plaid.com/docs/link/oauth/index.html.md`. [llms.txt](https://plaid.com/docs/llms.txt) indexes them. Before building past the four pieces, read:
 
 - [Launch checklist](https://plaid.com/docs/launch-checklist/), including the Dashboard steps only the user can do
 - [OAuth](https://plaid.com/docs/link/oauth/)
