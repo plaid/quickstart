@@ -212,11 +212,11 @@ and print the URL it chose.
 Linking your own bank account requires Production access, which you can get through [full Production approval](https://dashboard.plaid.com/overview/production) or a [Trial plan](https://plaid.com/docs/account/billing/#trial-plans).
 
 > [!WARNING]
-> The Quickstart doesn't save access tokens, so restarting the backend loses access to the Item you linked. In Production, copy the `access_token` shown after you link an account. Without it, you can't call `/item/remove`, and on a paid plan Plaid keeps billing the Item for subscription products such as Transactions.
+> The Quickstart doesn't save access tokens. When using the Quickstart in Production, copy the `access_token` shown after you link an account. Without it, you can't call `/item/remove`, and Plaid keeps billing the Item for subscription products such as Transactions. On a Trial plan, every time you re-link an account and create a new access token, you use up one of your 10 Items.
 
 ### Using a Trial plan
 
-A Trial plan allows only 10 Items, and every Item counts, including duplicates and Items you remove or lose the access token for.
+A Trial plan allows 10 Production Items. Every Item counts toward the limit, including duplicates and Items you remove or lose the access token for. After 10 Items, you need to upgrade to a paid plan to create more.
 
 To set up the Quickstart on a Trial plan with the [Plaid CLI](#setup-with-the-plaid-cli-optional):
 
