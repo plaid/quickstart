@@ -203,7 +203,7 @@ const Products = () => {
         />
       )}
 
-      {(products.includes("cra_base_report") || products.includes("cra_income_insights")) && (
+      {products.includes("cra_income_insights") && (
         <Endpoint
           endpoint="cra/get_income_insights"
           name="CRA Income Insights"
