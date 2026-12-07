@@ -210,6 +210,9 @@ and print the URL it chose.
 
 In Sandbox, you can log in to any supported institution using `user_good` as the username and `pass_good` as the password. If prompted to enter a 2-factor authentication code, enter `1234`. In Production, use real-life credentials.
 
+> [!WARNING]
+> The Quickstart doesn't save access tokens. When using the Quickstart in Production, copy the `access_token` shown after you link an account. Without it, you can't call `/item/remove`, and Plaid keeps billing the Item for subscription products such as Transactions. On a Trial plan, every time you re-link an account and create a new access token, you use up one of your 10 Items.
+
 Link may open on a phone number prompt before the institution list. You can skip it, or enter the Sandbox number shown in the banner and use `123456` as the one-time passcode.
 
 ### Transactions test credentials
@@ -239,7 +242,7 @@ If you get a "Connectivity not supported" error after selecting a financial inst
 
 ### "You need to update your app" or "institution not supported"
 
-If you get a "You need to update your app" or "institution not supported" error after selecting a financial institution in Link, you're probably running the Quickstart in Production and attempting to link an institution, such as Chase or Wells Fargo, that requires an OAuth-based connection. In order to make OAuth connections to US-based institutions in Production, you must have full Production access approval, and certain institutions may also require additional approvals before you can be enabled. To use this institution, [apply for full Production access](https://dashboard.plaid.com/overview/production) and see the [OAuth institutions page](https://dashboard.plaid.com/activity/status/oauth-institutions) for any other required steps and to track your OAuth enablement status.
+If you get a "You need to update your app" or "institution not supported" error after selecting a financial institution in Link, you're probably running the Quickstart in Production and linking an institution that isn't available to you yet. A few institutions, such as Chase, Fidelity, and Schwab, may not be immediately available after you get Production access. You can check your status for each institution on the [OAuth institutions page](https://dashboard.plaid.com/activity/status/oauth-institutions).
 
 ### "oauth uri does not contain a valid oauth_state_id query parameter"
 
