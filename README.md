@@ -210,6 +210,9 @@ and print the URL it chose.
 
 In Sandbox, you can log in to any supported institution using `user_good` as the username and `pass_good` as the password. If prompted to enter a 2-factor authentication code, enter `1234`. In Production, use real-life credentials.
 
+> [!WARNING]
+> The Quickstart doesn't save access tokens. When using the Quickstart in Production, copy the `access_token` shown after you link an account. Without it, you can't call `/item/remove`, and Plaid keeps billing the Item for subscription products such as Transactions. On a Trial plan, every time you re-link an account and create a new access token, you use up one of your 10 Items.
+
 Link may open on a phone number prompt before the institution list. You can skip it, or enter the Sandbox number shown in the banner and use `123456` as the one-time passcode.
 
 ### Transactions test credentials
