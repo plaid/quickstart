@@ -242,7 +242,7 @@ If you get a "Connectivity not supported" error after selecting a financial inst
 
 ### "You need to update your app" or "institution not supported"
 
-If you get a "You need to update your app" or "institution not supported" error after selecting a financial institution in Link, you're probably running the Quickstart in Production and linking an institution that uses OAuth, such as Chase or Wells Fargo. With full Production approval, some of these institutions need their own approval before you can connect to them. The [OAuth institutions page](https://dashboard.plaid.com/activity/status/oauth-institutions) shows your status for each one and the steps to get it.
+If you get a "You need to update your app" or "institution not supported" error after selecting a financial institution in Link, you're probably running the Quickstart in Production and linking an institution that isn't available to you yet. A few institutions, such as Chase, Fidelity, and Schwab, may not be immediately available after you get Production access. You can check your status for each institution on the [OAuth institutions page](https://dashboard.plaid.com/activity/status/oauth-institutions).
 
 ### "oauth uri does not contain a valid oauth_state_id query parameter"
 
