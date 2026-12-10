@@ -3,10 +3,12 @@ package com.plaid.quickstart.resources;
 import com.fasterxml.jackson.annotation.JsonProperty;
 
 
-import com.plaid.client.request.PlaidApi;
-import com.plaid.client.model.InvestmentsTransactionsGetRequest;
-import com.plaid.client.model.InvestmentsTransactionsGetResponse;
-import com.plaid.client.model.InvestmentsTransactionsGetRequestOptions;
+import com.plaid.client.PlaidClient;
+import com.plaid.client.resources.investments.requests.InvestmentsTransactionsGetRequest;
+import com.plaid.client.core.pagination.SyncPagingIterable;
+import com.plaid.client.types.InvestmentTransaction;
+import com.plaid.client.types.InvestmentsTransactionsGetResponse;
+import com.plaid.client.types.InvestmentsTransactionsGetRequestOptions;
 import com.plaid.quickstart.PlaidApiHelper;
 import com.plaid.quickstart.QuickstartApplication;
 
@@ -20,9 +22,9 @@ import jakarta.ws.rs.core.MediaType;
 @Path("/investments_transactions")
 @Produces(MediaType.APPLICATION_JSON)
 public class InvestmentTransactionsResource {
-  private final PlaidApi plaidClient;
+  private final PlaidClient plaidClient;
 
-  public InvestmentTransactionsResource(PlaidApi plaidClient) {
+  public InvestmentTransactionsResource(PlaidClient plaidClient) {
     this.plaidClient = plaidClient;
   }
 
@@ -30,17 +32,22 @@ public class InvestmentTransactionsResource {
   public InvestmentTransactionsResponse getAccounts() throws IOException {
     LocalDate startDate = LocalDate.now().minusDays(30);
     LocalDate endDate = LocalDate.now();
-    InvestmentsTransactionsGetRequestOptions options = new InvestmentsTransactionsGetRequestOptions()
-    .count(100);
+    InvestmentsTransactionsGetRequestOptions options = InvestmentsTransactionsGetRequestOptions.builder()
+    .count(100)
+    .build();
 
-    InvestmentsTransactionsGetRequest request = new InvestmentsTransactionsGetRequest()
+    InvestmentsTransactionsGetRequest request = InvestmentsTransactionsGetRequest.builder()
       .accessToken(QuickstartApplication.accessToken)
       .startDate(startDate)
       .endDate(endDate)
-      .options(options);
+      .options(options)
+      .build();
 
-    InvestmentsTransactionsGetResponse responseBody = PlaidApiHelper.callPlaid(
-      plaidClient.investmentsTransactionsGet(request));
+    // getTransactions returns a pager; read only its first page and full response
+    SyncPagingIterable<InvestmentTransaction> page = PlaidApiHelper.callPlaid(
+      () -> plaidClient.investments().getTransactions(request));
+    InvestmentsTransactionsGetResponse responseBody =
+      page.<InvestmentsTransactionsGetResponse>getResponse().get();
     return new InvestmentTransactionsResponse(responseBody);
   }
 

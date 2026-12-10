@@ -2,12 +2,12 @@ package com.plaid.quickstart.resources;
 
 import java.io.IOException;
 
-import com.plaid.client.request.PlaidApi;
-import com.plaid.client.model.ItemPublicTokenExchangeRequest;
-import com.plaid.client.model.ItemPublicTokenExchangeResponse;
+import com.plaid.client.PlaidClient;
+import com.plaid.client.resources.item.requests.ItemPublicTokenExchangeRequest;
+import com.plaid.client.types.ItemPublicTokenExchangeResponse;
 import com.plaid.quickstart.PlaidApiHelper;
 import com.plaid.quickstart.QuickstartApplication;
-import com.plaid.client.model.Products;
+import com.plaid.client.types.Products;
 
 import java.util.List;
 import java.util.Arrays;
@@ -24,10 +24,10 @@ import org.slf4j.LoggerFactory;
 @Produces(MediaType.APPLICATION_JSON)
 public class AccessTokenResource {
   private static final Logger LOG = LoggerFactory.getLogger(AccessTokenResource.class);
-  private final PlaidApi plaidClient;
+  private final PlaidClient plaidClient;
   private final List<String> plaidProducts;
 
-  public AccessTokenResource(PlaidApi plaidClient, List<String> plaidProducts) {
+  public AccessTokenResource(PlaidClient plaidClient, List<String> plaidProducts) {
     this.plaidClient = plaidClient;
     this.plaidProducts = plaidProducts;
   }
@@ -35,11 +35,12 @@ public class AccessTokenResource {
   @POST
   public InfoResource.InfoResponse getAccessToken(@FormParam("public_token") String publicToken)
     throws IOException {
-      ItemPublicTokenExchangeRequest request = new ItemPublicTokenExchangeRequest()
-      .publicToken(publicToken);
+      ItemPublicTokenExchangeRequest request = ItemPublicTokenExchangeRequest.builder()
+      .publicToken(publicToken)
+      .build();
 
     ItemPublicTokenExchangeResponse responseBody = PlaidApiHelper.callPlaid(
-      plaidClient.itemPublicTokenExchange(request));
+      () -> plaidClient.item().exchangePublicToken(request));
 
     // Ideally, we would store this somewhere more persistent
     QuickstartApplication.accessToken = responseBody.getAccessToken();

@@ -7,11 +7,11 @@ import java.util.List;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
 
-import com.plaid.client.request.PlaidApi;
-import com.plaid.client.model.TransactionsSyncRequest;
-import com.plaid.client.model.TransactionsSyncResponse;
-import com.plaid.client.model.Transaction;
-import com.plaid.client.model.RemovedTransaction;
+import com.plaid.client.PlaidClient;
+import com.plaid.client.resources.transactions.requests.TransactionsSyncRequest;
+import com.plaid.client.types.TransactionsSyncResponse;
+import com.plaid.client.types.Transaction;
+import com.plaid.client.types.RemovedTransaction;
 import com.plaid.quickstart.PlaidApiHelper;
 import com.plaid.quickstart.QuickstartApplication;
 
@@ -23,10 +23,10 @@ import jakarta.ws.rs.core.MediaType;
 @Path("/transactions")
 @Produces(MediaType.APPLICATION_JSON)
 public class TransactionsResource {
-  private final PlaidApi plaidClient;
+  private final PlaidClient plaidClient;
 
 
-  public TransactionsResource(PlaidApi plaidClient) {
+  public TransactionsResource(PlaidClient plaidClient) {
     this.plaidClient = plaidClient;
   }
 
@@ -42,12 +42,13 @@ public class TransactionsResource {
     boolean hasMore = true;
     // Iterate through each page of new transaction updates for item
     while (hasMore) {
-      TransactionsSyncRequest request = new TransactionsSyncRequest()
+      TransactionsSyncRequest request = TransactionsSyncRequest.builder()
         .accessToken(QuickstartApplication.accessToken)
-        .cursor(cursor);
+        .cursor(cursor)
+        .build();
 
       TransactionsSyncResponse responseBody = PlaidApiHelper.callPlaid(
-        plaidClient.transactionsSync(request));
+        () -> plaidClient.transactions().sync(request));
 
       cursor = responseBody.getNextCursor();
 

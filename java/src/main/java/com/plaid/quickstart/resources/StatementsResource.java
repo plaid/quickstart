@@ -1,15 +1,15 @@
 package com.plaid.quickstart.resources;
 
 import java.io.IOException;
+import java.io.InputStream;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
-import com.plaid.client.request.PlaidApi;
-import com.plaid.client.model.StatementsListRequest;
-import com.plaid.client.model.StatementsListResponse;
-import com.plaid.client.model.StatementsDownloadRequest;
+import com.plaid.client.PlaidClient;
+import com.plaid.client.resources.statements.requests.StatementsListRequest;
+import com.plaid.client.types.StatementsListResponse;
+import com.plaid.client.resources.statements.requests.StatementsDownloadRequest;
 import com.plaid.quickstart.PlaidApiHelper;
 import com.plaid.quickstart.QuickstartApplication;
-import okhttp3.ResponseBody;
 
 import java.util.List;
 import java.util.HashMap;
@@ -23,20 +23,21 @@ import jakarta.ws.rs.core.MediaType;
 @Path("/statements")
 @Produces(MediaType.APPLICATION_JSON)
 public class StatementsResource {
-  private final PlaidApi plaidClient;
+  private final PlaidClient plaidClient;
 
-  public StatementsResource(PlaidApi plaidClient) {
+  public StatementsResource(PlaidClient plaidClient) {
     this.plaidClient = plaidClient;
   }
 
   @GET
   public Map statementsList() throws IOException {
 
-    StatementsListRequest statementsListRequest = new StatementsListRequest()
-      .accessToken(QuickstartApplication.accessToken);
+    StatementsListRequest statementsListRequest = StatementsListRequest.builder()
+      .accessToken(QuickstartApplication.accessToken)
+      .build();
 
     StatementsListResponse statementsListResponseBody = PlaidApiHelper.callPlaid(
-      plaidClient.statementsList(statementsListRequest));
+      () -> plaidClient.statements().list(statementsListRequest));
 
     Map<String, Object> responseMap = new HashMap<>();
     responseMap.put("json", statementsListResponseBody);
@@ -54,14 +55,16 @@ public class StatementsResource {
       return responseMap;
     }
 
-    StatementsDownloadRequest statementsDownloadRequest = new StatementsDownloadRequest()
+    StatementsDownloadRequest statementsDownloadRequest = StatementsDownloadRequest.builder()
       .accessToken(QuickstartApplication.accessToken)
-      .statementId(statementId);
+      .statementId(statementId)
+      .build();
 
-    ResponseBody statementsDownloadResponseBody = PlaidApiHelper.callPlaid(
-      plaidClient.statementsDownload(statementsDownloadRequest));
-
-    String pdf = Base64.getEncoder().encodeToString(statementsDownloadResponseBody.bytes());
+    String pdf;
+    try (InputStream statementsDownloadResponseBody = PlaidApiHelper.callPlaid(
+      () -> plaidClient.statements().download(statementsDownloadRequest))) {
+      pdf = Base64.getEncoder().encodeToString(statementsDownloadResponseBody.readAllBytes());
+    }
     responseMap.put("pdf", pdf);
 
     return responseMap;

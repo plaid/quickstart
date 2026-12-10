@@ -3,18 +3,18 @@ package com.plaid.quickstart.resources;
 import java.io.IOException;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
-import com.plaid.client.request.PlaidApi;
-import com.plaid.client.model.Transfer;
+import com.plaid.client.PlaidClient;
+import com.plaid.client.types.Transfer;
 import com.plaid.quickstart.PlaidApiHelper;
 import com.plaid.quickstart.QuickstartApplication;
-import com.plaid.client.model.TransferAuthorizationUserInRequest;
-import com.plaid.client.model.TransferAuthorizationCreateRequest;
-import com.plaid.client.model.TransferAuthorizationCreateResponse;
-import com.plaid.client.model.TransferType;
-import com.plaid.client.model.TransferNetwork;
-import com.plaid.client.model.ACHClass;
-import com.plaid.client.model.AccountsGetRequest;
-import com.plaid.client.model.AccountsGetResponse;
+import com.plaid.client.types.TransferAuthorizationUserInRequest;
+import com.plaid.client.resources.transfer.authorization.requests.TransferAuthorizationCreateRequest;
+import com.plaid.client.types.TransferAuthorizationCreateResponse;
+import com.plaid.client.types.TransferType;
+import com.plaid.client.types.TransferNetwork;
+import com.plaid.client.types.AchClass;
+import com.plaid.client.resources.accounts.requests.AccountsGetRequest;
+import com.plaid.client.types.AccountsGetResponse;
 
 import java.util.List;
 import jakarta.ws.rs.GET;
@@ -25,36 +25,39 @@ import jakarta.ws.rs.core.MediaType;
 @Path("/transfer_authorize")
 @Produces(MediaType.APPLICATION_JSON)
 public class TransferAuthorizeResource {
-  private final PlaidApi plaidClient;
+  private final PlaidClient plaidClient;
 
-  public TransferAuthorizeResource(PlaidApi plaidClient) {
+  public TransferAuthorizeResource(PlaidClient plaidClient) {
     this.plaidClient = plaidClient;
   }
 
   @GET
   public TransferAuthorizationCreateResponse authorizeTransfer() throws IOException {
-      AccountsGetRequest accountsGetRequest = new AccountsGetRequest()
-        .accessToken(QuickstartApplication.accessToken);
+      AccountsGetRequest accountsGetRequest = AccountsGetRequest.builder()
+        .accessToken(QuickstartApplication.accessToken)
+        .build();
 
       AccountsGetResponse accountsGetResponseBody = PlaidApiHelper.callPlaid(
-        plaidClient.accountsGet(accountsGetRequest));
+        () -> plaidClient.accounts().get(accountsGetRequest));
 
       QuickstartApplication.accountId = accountsGetResponseBody.getAccounts().get(0).getAccountId();
 
-      TransferAuthorizationUserInRequest user = new TransferAuthorizationUserInRequest()
-        .legalName("FirstName LastName");
+      TransferAuthorizationUserInRequest user = TransferAuthorizationUserInRequest.builder()
+        .legalName("FirstName LastName")
+        .build();
 
-      TransferAuthorizationCreateRequest transferAuthorizationCreateRequest = new TransferAuthorizationCreateRequest()
+      TransferAuthorizationCreateRequest transferAuthorizationCreateRequest = TransferAuthorizationCreateRequest.builder()
         .accessToken(QuickstartApplication.accessToken)
         .accountId(QuickstartApplication.accountId)
         .type(TransferType.DEBIT)
         .network(TransferNetwork.ACH)
         .amount("1.00")
-        .achClass(ACHClass.PPD)
-        .user(user);
+        .user(user)
+        .achClass(AchClass.PPD)
+        .build();
 
       TransferAuthorizationCreateResponse responseBody = PlaidApiHelper.callPlaid(
-        plaidClient.transferAuthorizationCreate(transferAuthorizationCreateRequest));
+        () -> plaidClient.transfer().authorization().create(transferAuthorizationCreateRequest));
 
       QuickstartApplication.authorizationId = responseBody.getAuthorization().getId();
       return responseBody;

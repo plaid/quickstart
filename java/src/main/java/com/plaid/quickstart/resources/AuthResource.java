@@ -2,9 +2,9 @@ package com.plaid.quickstart.resources;
 
 import java.io.IOException;
 
-import com.plaid.client.request.PlaidApi;
-import com.plaid.client.model.AuthGetRequest;
-import com.plaid.client.model.AuthGetResponse;
+import com.plaid.client.PlaidClient;
+import com.plaid.client.resources.auth.requests.AuthGetRequest;
+import com.plaid.client.types.AuthGetResponse;
 import com.plaid.quickstart.PlaidApiHelper;
 import com.plaid.quickstart.QuickstartApplication;
 
@@ -16,17 +16,18 @@ import jakarta.ws.rs.core.MediaType;
 @Path("/auth")
 @Produces(MediaType.APPLICATION_JSON)
 public class AuthResource {
-  private final PlaidApi plaidClient;
+  private final PlaidClient plaidClient;
 
-  public AuthResource(PlaidApi plaidClient) {
+  public AuthResource(PlaidClient plaidClient) {
     this.plaidClient = plaidClient;
   }
 
   @GET
   public AuthGetResponse getAccounts() throws IOException {
 
-    AuthGetRequest request = new AuthGetRequest()
-    .accessToken(QuickstartApplication.accessToken);
-    return PlaidApiHelper.callPlaid(plaidClient.authGet(request));
+    AuthGetRequest request = AuthGetRequest.builder()
+    .accessToken(QuickstartApplication.accessToken)
+    .build();
+    return PlaidApiHelper.callPlaid(() -> plaidClient.auth().get(request));
   }
 }

@@ -4,9 +4,9 @@ import java.io.IOException;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
 
-import com.plaid.client.request.PlaidApi;
-import com.plaid.client.model.PaymentInitiationPaymentGetRequest;
-import com.plaid.client.model.PaymentInitiationPaymentGetResponse;
+import com.plaid.client.PlaidClient;
+import com.plaid.client.resources.paymentinitiation.requests.PaymentInitiationPaymentGetRequest;
+import com.plaid.client.types.PaymentInitiationPaymentGetResponse;
 import com.plaid.quickstart.PlaidApiHelper;
 import com.plaid.quickstart.QuickstartApplication;
 
@@ -19,9 +19,9 @@ import jakarta.ws.rs.core.MediaType;
 @Path("/payment")
 @Produces(MediaType.APPLICATION_JSON)
 public class PaymentInitiationResource {
-  private final PlaidApi plaidClient;
+  private final PlaidClient plaidClient;
 
-  public PaymentInitiationResource(PlaidApi plaidClient) {
+  public PaymentInitiationResource(PlaidClient plaidClient) {
     this.plaidClient = plaidClient;
   }
 
@@ -29,11 +29,12 @@ public class PaymentInitiationResource {
   public PaymentResponse getPayment() throws IOException {
     String paymentId = QuickstartApplication.paymentId;
 
-    PaymentInitiationPaymentGetRequest request = new PaymentInitiationPaymentGetRequest()
-      .paymentId(paymentId);
+    PaymentInitiationPaymentGetRequest request = PaymentInitiationPaymentGetRequest.builder()
+      .paymentId(paymentId)
+      .build();
 
     PaymentInitiationPaymentGetResponse responseBody = PlaidApiHelper.callPlaid(
-      plaidClient.paymentInitiationPaymentGet(request));
+      () -> plaidClient.paymentInitiation().getPayment(request));
     return new PaymentResponse(responseBody);
   }
 

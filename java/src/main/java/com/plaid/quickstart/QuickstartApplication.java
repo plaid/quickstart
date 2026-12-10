@@ -1,8 +1,7 @@
 package com.plaid.quickstart;
 
 import com.fasterxml.jackson.databind.PropertyNamingStrategies;
-import com.plaid.client.ApiClient;
-import com.plaid.client.request.PlaidApi;
+import com.plaid.client.PlaidClient;
 import com.plaid.quickstart.resources.AccessTokenResource;
 import com.plaid.quickstart.resources.AccountsResource;
 import com.plaid.quickstart.resources.AssetsResource;
@@ -32,7 +31,6 @@ import io.dropwizard.core.setup.Bootstrap;
 import io.dropwizard.core.setup.Environment;
 
 import java.util.Arrays;
-import java.util.HashMap;
 import java.util.List;
 
 public class QuickstartApplication extends Application<QuickstartConfiguration> {
@@ -52,9 +50,8 @@ public class QuickstartApplication extends Application<QuickstartConfiguration> 
   public static String authorizationId;
   public static String accountId;
 
-  private PlaidApi plaidClient;
-  private ApiClient apiClient;
-  public String plaidEnv;
+  private PlaidClient plaidClient;
+  public com.plaid.client.core.Environment plaidEnv;
 
   public static void main(final String[] args) throws Exception {
     new QuickstartApplication().run(args);
@@ -81,13 +78,14 @@ public class QuickstartApplication extends Application<QuickstartConfiguration> 
     // or equivalent, depending on which environment you're calling into
     switch (configuration.getPlaidEnv()) {
       case "sandbox":
-        plaidEnv = ApiClient.Sandbox;
+        plaidEnv = com.plaid.client.core.Environment.SANDBOX;
         break;
       case "production":
-        plaidEnv = ApiClient.Production;
+        plaidEnv = com.plaid.client.core.Environment.PRODUCTION;
         break;
       default:
-        plaidEnv = ApiClient.Sandbox;
+        // An unset environment would send requests to production, so fail fast.
+        throw new IllegalArgumentException("Error: unknown PLAID_ENV \"" + configuration.getPlaidEnv() + "\"");
     }
     List<String> plaidProducts = Arrays.asList(configuration.getPlaidProducts().split(","));
     List<String> countryCodes = Arrays.asList(configuration.getPlaidCountryCodes().split(","));
@@ -99,14 +97,12 @@ public class QuickstartApplication extends Application<QuickstartConfiguration> 
     }
     String signalRulesetKey = configuration.getSignalRulesetKey();
 
-    HashMap<String, String> apiKeys = new HashMap<String, String>();
-    apiKeys.put("clientId", plaidClientId);
-    apiKeys.put("secret", plaidSecret);
-    apiKeys.put("plaidVersion", "2020-09-14");
-    apiClient = new ApiClient(apiKeys);
-    apiClient.setPlaidAdapter(plaidEnv);
-
-    plaidClient = apiClient.createService(PlaidApi.class);
+    plaidClient = PlaidClient.builder()
+      .clientId(plaidClientId)
+      .secret(plaidSecret)
+      .version("2020-09-14")
+      .environment(plaidEnv)
+      .build();
 
     environment.jersey().register(new PlaidApiExceptionMapper());
     environment.jersey().register(new AccessTokenResource(plaidClient, plaidProducts));
@@ -133,12 +129,8 @@ public class QuickstartApplication extends Application<QuickstartConfiguration> 
     environment.jersey().register(new CraResource(plaidClient));
   }
 
-  protected PlaidApi client() {
+  protected PlaidClient client() {
     return plaidClient;
-  }
-
-  protected ApiClient apiClient() {
-    return apiClient;
   }
 
 }
