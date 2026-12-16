@@ -226,7 +226,7 @@ For credit and underwriting products like Assets and Statements, you will get th
 ### Link fails in Production with "something went wrong" / `INVALID_SERVER_ERROR` but works in Sandbox
 
 If Link works in Sandbox but fails in Production, the error is most likely one of the following:
-1) You need to set a use case for Link, which you can do in the Plaid Dashboard under [Link -> Customization -> Data Transparency Messaging](https://dashboard.plaid.com/link/data-transparency-v5).
+1) You need to set a use case for Link, which you can do in the Plaid Dashboard under [Customize > Link > Data Transparency Messaging](https://dashboard.plaid.com/link/data-transparency-v5).
 2) You don't yet have OAuth access for the institution you selected. This is especially common if the institution is Chase or Charles Schwab, which have longer OAuth registration turnarounds. To check your OAuth registration status and see if you have any required action items, see the [US OAuth Institutions page](https://dashboard.plaid.com/activity/status/oauth-institutions) in the Dashboard.
    
 ### Can't get a link token, or API calls are 400ing
@@ -276,7 +276,7 @@ mkcert -install
 mkcert localhost
 ```
 
-This will create a certificate file localhost.pem and a key file localhost-key.pem inside your client folder.
+This will create a certificate file localhost.pem and a key file localhost-key.pem inside your `frontend` folder.
 
 Then in `frontend/vite.config.ts`, add the `https` option to the `server` config:
 
