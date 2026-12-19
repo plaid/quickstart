@@ -429,7 +429,6 @@ post '/api/create_user_token' do
   client_user_id = 'user_' + SecureRandom.uuid
 
   request_data = {
-    # Typically this will be a user ID number from your application.
     client_user_id: client_user_id
   }
 
@@ -510,7 +509,6 @@ end
 
 def create_payment_user_id(plaid_client)
   user = plaid_client.user.create(
-    # Typically this will be a user ID number from your application.
     client_user_id: 'user_' + SecureRandom.uuid,
     with_upgraded_user: true, # Only clients on the legacy User APIs need this; omit it otherwise. It's set here so the sample works for every client.
     identity: {

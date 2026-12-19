@@ -697,7 +697,6 @@ func linkTokenCreate(
 	redirectURI := PLAID_REDIRECT_URI
 
 	// This should correspond to a unique id for the current user.
-	// Typically, this will be a user ID number from your application.
 	// Personally identifiable information, such as an email address or phone number, should not be used here.
 	request := &plaid.LinkTokenCreateRequest{
 		ClientName:   "Plaid Quickstart",
@@ -713,7 +712,6 @@ func linkTokenCreate(
 		request.PaymentInitiation = paymentInitiation
 		// The 'payment_initiation' product has to be the only element in the 'products' list.
 		request.Products = []plaid.Products{plaid.ProductsPaymentInitiation}
-		// Use user_id in place of the user object
 		request.UserID = plaid.String(paymentUserID)
 		request.User = nil
 	} else {
@@ -759,7 +757,6 @@ func linkTokenCreate(
 
 func createPaymentUserID() (string, error) {
 	userCreateResp, err := client.User.Create(context.Background(), &plaid.UserCreateRequest{
-		// Typically this will be a user ID number from your application.
 		ClientUserID:     "user_" + uuid.New().String(),
 		WithUpgradedUser: plaid.Bool(true), // Only clients on the legacy User APIs need this; omit it otherwise. It's set here so the sample works for every client.
 		Identity: &plaid.ClientUserIdentity{
@@ -786,7 +783,6 @@ func userTokenCreate() error {
 	clientUserID := time.Now().String()
 
 	request := &plaid.UserCreateRequest{
-		// Typically this will be a user ID number from your application.
 		ClientUserID: clientUserID,
 	}
 

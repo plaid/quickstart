@@ -94,7 +94,6 @@ def info():
 
 def create_payment_user_id():
     user_response = client.user.create(
-        # Typically this will be a user ID number from your application.
         client_user_id="user_" + str(uuid.uuid4()),
         with_upgraded_user=True,  # Only clients on the legacy User APIs need this; omit it otherwise. It's set here so the sample works for every client.
         identity={
@@ -224,7 +223,6 @@ def create_user_token():
 
     try:
         user_create_request: dict[str, Any] = dict(
-            # Typically this will be a user ID number from your application.
             client_user_id=client_user_id
         )
 
