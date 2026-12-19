@@ -972,25 +972,12 @@ export const transformBaseReportGetData = (data: CraCheckReportBaseReportGetResp
 
 export const transformIncomeInsightsData = (data: CraCheckReportIncomeInsightsGetResponse) => {
   const report = data.report;
-  const userMetrics = report?.user_summary?.income_metrics?.[0];
-  if (userMetrics) {
-    return [
-      {
-        incomeSourcesCount: report?.income_streams?.length,
-        currentAnnualIncome: formatCurrency(userMetrics.current?.annual.gross_income, userMetrics.iso_currency_code),
-        projectedAnnualIncome: formatCurrency(userMetrics.projected?.annual.gross_income, userMetrics.iso_currency_code)
-      }
-    ] as Array<CreditInsightsGetItem>;
-  }
-  // Income Insights V1 reports have no user_summary; their totals are in bank_income_summary
-  const summary = report?.bank_income_summary;
-  const historicalIncome = summary?.historical_annual_income?.pop();
-  const forecastedIncome = summary?.forecasted_annual_income?.pop();
+  const metrics = report?.user_summary?.income_metrics?.[0];
   return [
     {
-      incomeSourcesCount: summary?.income_sources_count,
-      currentAnnualIncome: formatCurrency(historicalIncome?.amount, historicalIncome?.iso_currency_code),
-      projectedAnnualIncome: formatCurrency(forecastedIncome?.amount, forecastedIncome?.iso_currency_code)
+      incomeSourcesCount: report?.income_streams?.length ?? 0,
+      currentAnnualIncome: formatCurrency(metrics?.current?.annual.gross_income, metrics?.iso_currency_code),
+      projectedAnnualIncome: formatCurrency(metrics?.projected?.annual.gross_income, metrics?.iso_currency_code)
     }
   ] as Array<CreditInsightsGetItem>;
 };
