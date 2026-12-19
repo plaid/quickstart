@@ -59,7 +59,7 @@ public class LinkTokenWithPaymentResource {
     UserCreateRequest userCreateRequest = UserCreateRequest.builder()
       // Typically, this will be a user ID number from your application.
       .clientUserId("user_" + UUID.randomUUID())
-      .withUpgradedUser(true) // Lets clients on the legacy User APIs create a user_id that Payment Initiation accepts. Their existing users are unaffected.
+      .withUpgradedUser(true) // Only clients on the legacy User APIs need this; omit it otherwise. It's set here so the sample works for every client.
       .identity(identity)
       .build();
 

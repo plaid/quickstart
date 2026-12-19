@@ -761,7 +761,7 @@ func createPaymentUserID() (string, error) {
 	userCreateResp, err := client.User.Create(context.Background(), &plaid.UserCreateRequest{
 		// Typically this will be a user ID number from your application.
 		ClientUserID:     "user_" + uuid.New().String(),
-		WithUpgradedUser: plaid.Bool(true), // Lets clients on the legacy User APIs create a user_id that Payment Initiation accepts. Their existing users are unaffected.
+		WithUpgradedUser: plaid.Bool(true), // Only clients on the legacy User APIs need this; omit it otherwise. It's set here so the sample works for every client.
 		Identity: &plaid.ClientUserIdentity{
 			Name: &plaid.ClientUserIdentityName{
 				GivenName:  "Harry",
