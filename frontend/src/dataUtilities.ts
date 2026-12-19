@@ -155,8 +155,8 @@ interface CreditReportGetItem {
 
 interface CreditInsightsGetItem {
   incomeSourcesCount: number | null;
-  historicalAnnualIncome: string | null;
-  forecastedAnnualIncome: string | null;
+  currentAnnualIncome: string | null;
+  projectedAnnualIncome: string | null;
 }
 
 interface CreditPartnerInsightsGetItem {
@@ -526,12 +526,12 @@ export const checkReportInsightsCategories: Array<Categories> = [
     field: "incomeSourcesCount",
   },
   {
-    title: "Historical Annual Income",
-    field: "historicalAnnualIncome",
+    title: "Current Annual Income",
+    field: "currentAnnualIncome",
   },
   {
-    title: "Forecasted Annual Income",
-    field: "forecastedAnnualIncome",
+    title: "Projected Annual Income",
+    field: "projectedAnnualIncome",
   }
 ];
 
@@ -922,14 +922,19 @@ export const transformBaseReportGetData = (data: CraCheckReportBaseReportGetResp
 
 
 export const transformIncomeInsightsData = (data: CraCheckReportIncomeInsightsGetResponse) => {
-  const report = data.report?.bank_income_summary
-  const historicalIncome = report?.historical_annual_income?.pop()
-  const forecastedIncome = report?.forecasted_annual_income?.pop()
+  const report = data.report;
+  const metrics = report?.user_summary?.income_metrics?.[0];
   return [
     {
-      incomeSourcesCount: report?.income_sources_count,
-      historicalAnnualIncome: formatCurrency(historicalIncome?.amount, historicalIncome?.iso_currency_code),
-      forecastedAnnualIncome: formatCurrency(forecastedIncome?.amount, forecastedIncome?.iso_currency_code)
+      incomeSourcesCount: report?.income_streams?.length ?? 0,
+      currentAnnualIncome: formatCurrency(
+        metrics?.current?.annual.gross_income,
+        metrics?.iso_currency_code
+      ),
+      projectedAnnualIncome: formatCurrency(
+        metrics?.projected?.annual.gross_income,
+        metrics?.iso_currency_code
+      ),
     }
   ] as Array<CreditInsightsGetItem>;
 };

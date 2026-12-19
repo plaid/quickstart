@@ -415,6 +415,13 @@ post '/api/create_link_token' do
     link_token_create_request[:cra_options] = {
       days_requested: 60
     }
+    if products.include?('cra_income_insights')
+      # income_insights_version is only needed by clients with no default
+      # Income Insights version. It's set here so the sample works for every client.
+      link_token_create_request[:cra_options][:income_insights] = {
+        income_insights_version: 'II2'
+      }
+    end
     # Use user_token if available, otherwise use user_id
     if user_token
       link_token_create_request[:user_token] = user_token

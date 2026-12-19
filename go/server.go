@@ -749,6 +749,13 @@ func linkTokenCreate(
 		}
 		request.ConsumerReportPermissiblePurpose = plaid.ConsumerReportPermissiblePurposeAccountReviewCredit.Ptr()
 		request.CraOptions = &plaid.LinkTokenCreateRequestCraOptions{DaysRequested: 60}
+		if containsProduct(products, plaid.ProductsCraIncomeInsights) {
+			// income_insights_version is only needed by clients with no default
+			// Income Insights version. It's set here so the sample works for every client.
+			request.CraOptions.IncomeInsights = &plaid.LinkTokenCreateRequestCraOptionsIncomeInsights{
+				IncomeInsightsVersion: plaid.IncomeInsightsVersionIi2.Ptr(),
+			}
+		}
 	}
 
 	if redirectURI != "" {
@@ -824,8 +831,6 @@ func userTokenCreate() error {
 						Country:    plaid.String("US"),
 					},
 				}
-				// Legacy sent "ssn_last_4": null via NewNullableString(nil); keep that wire shape.
-				request2.ConsumerReportUserIdentity.SetSsnLast4(nil)
 			}
 
 			userCreateResp, err = client.User.Create(ctx, request2)

@@ -145,6 +145,13 @@ app.post('/api/create_link_token', function (request, response, next) {
         configs.cra_options = {
           days_requested: 60
         };
+        if (PLAID_PRODUCTS.includes(Plaid.Products.CraIncomeInsights)) {
+          // income_insights_version is only needed by clients with no default
+          // Income Insights version. It's set here so the sample works for every client.
+          configs.cra_options.income_insights = {
+            income_insights_version: 'II2'
+          };
+        }
         configs.consumer_report_permissible_purpose = 'ACCOUNT_REVIEW_CREDIT';
       }
       const createTokenResponse = await client.link.createToken(configs);

@@ -193,6 +193,12 @@ def create_link_token():
         request['cra_options'] = {
             'days_requested': 60
         }
+        if 'cra_income_insights' in PLAID_PRODUCTS:
+            # income_insights_version is only needed by clients with no default
+            # Income Insights version. It's set here so the sample works for every client.
+            request['cra_options']['income_insights'] = {
+                'income_insights_version': 'II2'
+            }
     # create link token
     response = client.link.create_token(**request)
     return jsonify(response.dict())
