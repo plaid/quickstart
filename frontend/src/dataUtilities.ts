@@ -7,14 +7,12 @@ import type {
   CraCheckReportIncomeInsightsGetResponse,
   CraCheckReportPartnerInsightsGetResponse,
   IdentityGetResponse,
-  IncomeVerificationPaystubsGetResponse,
   InstitutionsGetByIdResponse,
   InvestmentsHoldingsGetResponse,
   InvestmentsTransactionsGetResponse,
   ItemGetResponse,
   LiabilitiesGetResponse,
   PaymentInitiationPaymentGetResponse,
-  Paystub,
   SignalEvaluateResponse,
   StatementsListResponse,
   Transaction,
@@ -145,12 +143,6 @@ interface SignalDataItem {
   daysSinceFirstPlaidConnection: string | undefined | null;
 }
 
-interface IncomePaystubsDataItem {
-  description: string;
-  currentAmount: number | null;
-  currency: number | null;
-}
-
 interface CreditReportGetItem {
   institution: string;
   accountName: string;
@@ -195,7 +187,6 @@ export type DataItem =
   | AssetsDataItem
   | TransferDataItem
   | TransferAuthorizationDataItem
-  | IncomePaystubsDataItem
   | SignalDataItem
   | StatementsDataItem
   | CreditReportGetItem
@@ -499,21 +490,6 @@ export const statementsCategories: Array<Categories> = [
     title: "Statement Date",
     field: "date"
   }
-];
-
-export const incomePaystubsCategories: Array<Categories> = [
-  {
-    title: "Description",
-    field: "description",
-  },
-  {
-    title: "Current Amount",
-    field: "currentAmount",
-  },
-  {
-    title: "Currency",
-    field: "currency",
-  },
 ];
 
 
@@ -925,30 +901,6 @@ export const transformAssetsData = (data: AssetResponseData) => {
       return obj;
     });
   });
-};
-
-interface IncomePaystub {
-  paystubs: IncomeVerificationPaystubsGetResponse;
-}
-
-export const transformIncomePaystubsData = (data: IncomePaystub) => {
-  const paystubsItemsArray: Array<Paystub> = data.paystubs.paystubs;
-  var finalArray: Array<IncomePaystubsDataItem> = [];
-  for (var i = 0; i < paystubsItemsArray.length; i++) {
-    var ActualEarningVariable: any = paystubsItemsArray[i].earnings;
-    for (var j = 0; j < ActualEarningVariable.breakdown.length; j++) {
-      var payStubItem: IncomePaystubsDataItem = {
-        description:
-          paystubsItemsArray[i].employer.name +
-          "_" +
-          ActualEarningVariable.breakdown[j].description,
-        currentAmount: ActualEarningVariable.breakdown[j].current_amount,
-        currency: ActualEarningVariable.breakdown[j].iso_currency_code,
-      };
-      finalArray.push(payStubItem);
-    }
-  }
-  return finalArray;
 };
 
 export const transformBaseReportGetData = (data: CraCheckReportBaseReportGetResponse) => {

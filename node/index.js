@@ -615,20 +615,6 @@ app.get('/api/payment', function (request, response, next) {
     .catch(next);
 });
 
-// This endpoint is still supported but is no longer recommended
-// For Income best practices, see https://github.com/plaid/income-sample instead
-app.get('/api/income/verification/paystubs', function (request, response, next) {
-  Promise.resolve()
-    .then(async function () {
-      const paystubsGetResponse = await client.incomeVerification.getPaystubs({
-        access_token: ACCESS_TOKEN
-      });
-      prettyPrintResponse(paystubsGetResponse);
-      response.json({ error: null, paystubs: paystubsGetResponse })
-    })
-    .catch(next);
-})
-
 const server = app.listen(APP_PORT, function () {
   console.log('plaid-quickstart server listening on port ' + APP_PORT);
 });

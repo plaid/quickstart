@@ -129,7 +129,6 @@ func main() {
 	r.GET("/api/investments_transactions", investmentTransactions)
 	r.GET("/api/holdings", holdings)
 	r.GET("/api/liabilities", liabilities)
-	r.GET("/api/income/verification/paystubs", incomeVerificationPaystubs)
 	r.GET("/api/assets", assets)
 	r.GET("/api/transfer_authorize", transferAuthorize)
 	r.GET("/api/transfer_create", transferCreate)
@@ -460,24 +459,6 @@ func payment(c *gin.Context) {
 
 	c.JSON(http.StatusOK, gin.H{
 		"payment": paymentGetResp,
-	})
-}
-
-// This endpoint is still supported but is no longer recommended
-// For Income best practices, see https://github.com/plaid/income-sample instead
-func incomeVerificationPaystubs(c *gin.Context) {
-	ctx := context.Background()
-
-	paystubsGetResp, err := client.IncomeVerification.GetPaystubs(ctx, &plaid.IncomeVerificationPaystubsGetRequest{
-		AccessToken: plaid.String(accessToken),
-	})
-	if err != nil {
-		renderError(c, err)
-		return
-	}
-
-	c.JSON(http.StatusOK, gin.H{
-		"paystubs": paystubsGetResp,
 	})
 }
 

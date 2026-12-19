@@ -394,16 +394,6 @@ get '/api/payment' do
   { payment: payment_get_response.to_h}.to_json
 end
 
-# This endpoint is still supported but is no longer recommended
-# For Income best practices, see https://github.com/plaid/income-sample instead
-get '/api/income/verification/paystubs' do
-  income_verification_paystubs_get_request = { access_token: access_token }
-  paystubs_get_response = client.income_verification.get_paystubs(**income_verification_paystubs_get_request)
-  pretty_print_response(paystubs_get_response.to_h)
-  content_type :json
-  { paystubs: paystubs_get_response.to_h }.to_json
-end
-
 post '/api/create_link_token' do
   link_token_create_request = {
     user: { client_user_id: 'user-id' },

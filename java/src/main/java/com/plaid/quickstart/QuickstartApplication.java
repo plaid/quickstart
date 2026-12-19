@@ -10,7 +10,6 @@ import com.plaid.quickstart.resources.BalanceResource;
 import com.plaid.quickstart.resources.CraResource;
 import com.plaid.quickstart.resources.HoldingsResource;
 import com.plaid.quickstart.resources.IdentityResource;
-import com.plaid.quickstart.resources.IncomeVerificationPaystubsResource;
 import com.plaid.quickstart.resources.InfoResource;
 import com.plaid.quickstart.resources.InvestmentTransactionsResource;
 import com.plaid.quickstart.resources.ItemResource;
@@ -114,7 +113,6 @@ public class QuickstartApplication extends Application<QuickstartConfiguration> 
     environment.jersey().register(new BalanceResource(plaidClient));
     environment.jersey().register(new HoldingsResource(plaidClient));
     environment.jersey().register(new IdentityResource(plaidClient));
-    environment.jersey().register(new IncomeVerificationPaystubsResource(plaidClient));
     environment.jersey().register(new InfoResource(plaidProducts));
     environment.jersey().register(new InvestmentTransactionsResource(plaidClient));
     environment.jersey().register(new ItemResource(plaidClient));
