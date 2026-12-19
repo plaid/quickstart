@@ -94,7 +94,7 @@ def info():
 
 def create_payment_user_id():
     user_response = client.user.create(
-        client_user_id="user_" + str(uuid.uuid4()),
+        client_user_id="quickstart-payment-user",
         with_upgraded_user=True,  # Only clients on the legacy User APIs need this; omit it otherwise. It's set here so the sample works for every client.
         identity={
             "name": {
@@ -107,6 +107,7 @@ def create_payment_user_id():
             }]
         }
     )
+    pretty_print_response(user_response.dict())
     return user_response.user_id
 
 

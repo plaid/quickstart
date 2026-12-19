@@ -25,7 +25,6 @@ import com.plaid.quickstart.QuickstartApplication;
 
 import java.util.Arrays;
 import java.util.List;
-import java.util.UUID;
 
 import jakarta.ws.rs.POST;
 import jakarta.ws.rs.Path;
@@ -57,7 +56,7 @@ public class LinkTokenWithPaymentResource {
       .build();
 
     UserCreateRequest userCreateRequest = UserCreateRequest.builder()
-      .clientUserId("user_" + UUID.randomUUID())
+      .clientUserId("quickstart-payment-user")
       .withUpgradedUser(true) // Only clients on the legacy User APIs need this; omit it otherwise. It's set here so the sample works for every client.
       .identity(identity)
       .build();

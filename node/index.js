@@ -245,7 +245,7 @@ app.post('/api/create_user_token', function (request, response, next) {
 
 async function createPaymentUserId() {
   const user = await client.user.create({
-    client_user_id: 'user_' + uuidv4(),
+    client_user_id: 'quickstart-payment-user',
     with_upgraded_user: true, // Only clients on the legacy User APIs need this; omit it otherwise. It's set here so the sample works for every client.
     identity: {
       name: {
@@ -258,6 +258,7 @@ async function createPaymentUserId() {
       }],
     },
   });
+  prettyPrintResponse(user);
   return user.user_id;
 }
 

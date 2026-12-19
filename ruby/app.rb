@@ -510,7 +510,7 @@ end
 
 def create_payment_user_id(plaid_client)
   user = plaid_client.user.create(
-    client_user_id: 'user_' + SecureRandom.uuid,
+    client_user_id: 'quickstart-payment-user',
     with_upgraded_user: true, # Only clients on the legacy User APIs need this; omit it otherwise. It's set here so the sample works for every client.
     identity: {
       name: {
@@ -523,6 +523,7 @@ def create_payment_user_id(plaid_client)
       }]
     }
   )
+  pretty_print_response(user.to_h)
   user.user_id
 end
 

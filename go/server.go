@@ -717,31 +717,31 @@ func linkTokenCreate(
 		request.User = nil
 	} else {
 		request.Products = products
-	}
 
-	if containsProduct(products, plaid.ProductsStatements) {
-		request.Statements = &plaid.LinkTokenCreateRequestStatements{
-			StartDate: time.Now().Local().Add(-30 * 24 * time.Hour),
-			EndDate:   time.Now().Local(),
+		if containsProduct(products, plaid.ProductsStatements) {
+			request.Statements = &plaid.LinkTokenCreateRequestStatements{
+				StartDate: time.Now().Local().Add(-30 * 24 * time.Hour),
+				EndDate:   time.Now().Local(),
+			}
 		}
-	}
 
-	if isCraProductList(products) {
-		// Use user_token if available, otherwise use user_id
-		if userToken != "" {
-			fmt.Println("Creating link token with user_token:", userToken)
-			request.UserToken = plaid.String(userToken)
-			// Keep user object when using user_token
-		} else if userID != "" {
-			fmt.Println("Creating link token with user_id:", userID)
-			request.UserID = plaid.String(userID)
-			// Remove user object when using user_id
-			request.User = nil
-		} else {
-			fmt.Println("ERROR: Both userToken and userID are empty!")
+		if isCraProductList(products) {
+			// Use user_token if available, otherwise use user_id
+			if userToken != "" {
+				fmt.Println("Creating link token with user_token:", userToken)
+				request.UserToken = plaid.String(userToken)
+				// Keep user object when using user_token
+			} else if userID != "" {
+				fmt.Println("Creating link token with user_id:", userID)
+				request.UserID = plaid.String(userID)
+				// Remove user object when using user_id
+				request.User = nil
+			} else {
+				fmt.Println("ERROR: Both userToken and userID are empty!")
+			}
+			request.ConsumerReportPermissiblePurpose = plaid.ConsumerReportPermissiblePurposeAccountReviewCredit.Ptr()
+			request.CraOptions = &plaid.LinkTokenCreateRequestCraOptions{DaysRequested: 60}
 		}
-		request.ConsumerReportPermissiblePurpose = plaid.ConsumerReportPermissiblePurposeAccountReviewCredit.Ptr()
-		request.CraOptions = &plaid.LinkTokenCreateRequestCraOptions{DaysRequested: 60}
 	}
 
 	if redirectURI != "" {
@@ -758,7 +758,7 @@ func linkTokenCreate(
 
 func createPaymentUserID() (string, error) {
 	userCreateResp, err := client.User.Create(context.Background(), &plaid.UserCreateRequest{
-		ClientUserID:     "user_" + uuid.New().String(),
+		ClientUserID:     "quickstart-payment-user",
 		WithUpgradedUser: plaid.Bool(true), // Only clients on the legacy User APIs need this; omit it otherwise. It's set here so the sample works for every client.
 		Identity: &plaid.ClientUserIdentity{
 			Name: &plaid.ClientUserIdentityName{
@@ -773,6 +773,7 @@ func createPaymentUserID() (string, error) {
 	if err != nil {
 		return "", err
 	}
+	fmt.Println("payment user id: " + userCreateResp.UserID)
 	return userCreateResp.UserID, nil
 }
 
