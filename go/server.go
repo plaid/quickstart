@@ -759,7 +759,7 @@ func linkTokenCreate(
 func createPaymentUserID() (string, error) {
 	userCreateResp, err := client.User.Create(context.Background(), &plaid.UserCreateRequest{
 		ClientUserID: "quickstart-payment-user",
-		// Only clients on the legacy User APIs need this; omit it otherwise.
+		// with_upgraded_user is only needed by clients on the legacy User APIs.
 		// It's set here so the sample works for every client.
 		WithUpgradedUser: plaid.Bool(true),
 		Identity: &plaid.ClientUserIdentity{

@@ -95,7 +95,7 @@ def info():
 def create_payment_user_id():
     user_response = client.user.create(
         client_user_id="quickstart-payment-user",
-        # Only clients on the legacy User APIs need this; omit it otherwise.
+        # with_upgraded_user is only needed by clients on the legacy User APIs.
         # It's set here so the sample works for every client.
         with_upgraded_user=True,
         identity={
