@@ -171,6 +171,16 @@ get '/api/holdings' do
   { holdings: product_response.to_h }.to_json
 end
 
+# Retrieve Liabilities data for an Item
+# https://plaid.com/docs/#liabilities
+get '/api/liabilities' do
+  liabilities_get_request = { access_token: access_token }
+  product_response = client.liabilities.get(**liabilities_get_request)
+  pretty_print_response(product_response.to_h)
+  content_type :json
+  { liabilities: product_response.to_h }.to_json
+end
+
 # Retrieve Investment Transactions for an Item
 # https://plaid.com/docs/#investments
 get '/api/investments_transactions' do
@@ -383,6 +393,16 @@ get '/api/payment' do
   pretty_print_response(payment_get_response.to_h)
   content_type :json
   { payment: payment_get_response.to_h}.to_json
+end
+
+# This endpoint is still supported but is no longer recommended
+# For Income best practices, see https://github.com/plaid/income-sample instead
+get '/api/income/verification/paystubs' do
+  income_verification_paystubs_get_request = { access_token: access_token }
+  paystubs_get_response = client.income_verification.get_paystubs(**income_verification_paystubs_get_request)
+  pretty_print_response(paystubs_get_response.to_h)
+  content_type :json
+  { paystubs: paystubs_get_response.to_h }.to_json
 end
 
 post '/api/create_link_token' do

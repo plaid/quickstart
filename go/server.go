@@ -128,6 +128,8 @@ func main() {
 	r.POST("/api/create_user_token", createUserToken)
 	r.GET("/api/investments_transactions", investmentTransactions)
 	r.GET("/api/holdings", holdings)
+	r.GET("/api/liabilities", liabilities)
+	r.GET("/api/income/verification/paystubs", incomeVerificationPaystubs)
 	r.GET("/api/assets", assets)
 	r.GET("/api/transfer_authorize", transferAuthorize)
 	r.GET("/api/transfer_create", transferCreate)
@@ -461,6 +463,24 @@ func payment(c *gin.Context) {
 	})
 }
 
+// This endpoint is still supported but is no longer recommended
+// For Income best practices, see https://github.com/plaid/income-sample instead
+func incomeVerificationPaystubs(c *gin.Context) {
+	ctx := context.Background()
+
+	paystubsGetResp, err := client.IncomeVerification.GetPaystubs(ctx, &plaid.IncomeVerificationPaystubsGetRequest{
+		AccessToken: plaid.String(accessToken),
+	})
+	if err != nil {
+		renderError(c, err)
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{
+		"paystubs": paystubsGetResp,
+	})
+}
+
 // This functionality is only relevant for the ACH Transfer product.
 // Create Transfer for a specified Authorization ID
 
@@ -591,6 +611,20 @@ func holdings(c *gin.Context) {
 
 	c.JSON(http.StatusOK, gin.H{
 		"holdings": holdingsGetResp,
+	})
+}
+
+func liabilities(c *gin.Context) {
+	ctx := context.Background()
+
+	liabilitiesGetResp, err := client.Liabilities.Get(ctx, &plaid.LiabilitiesGetRequest{AccessToken: accessToken})
+	if err != nil {
+		renderError(c, err)
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{
+		"liabilities": liabilitiesGetResp,
 	})
 }
 

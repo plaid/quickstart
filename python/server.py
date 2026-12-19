@@ -450,6 +450,17 @@ def get_holdings():
     return jsonify({'error': None, 'holdings': response.dict()})
 
 
+# Retrieve Liabilities for an Item
+# https://plaid.com/docs/#liabilities
+
+
+@app.route('/api/liabilities', methods=['GET'])
+def get_liabilities():
+    response = client.liabilities.get(access_token=access_token)
+    pretty_print_response(response.dict())
+    return jsonify({'error': None, 'liabilities': response.dict()})
+
+
 # Retrieve Investment Transactions for an Item
 # https://plaid.com/docs/#investments
 
@@ -572,6 +583,17 @@ def payment():
     response = client.payment_initiation.get_payment(payment_id=payment_id)
     pretty_print_response(response.dict())
     return jsonify({'error': None, 'payment': response.dict()})
+
+
+# This endpoint is still supported but is no longer recommended
+# For Income best practices, see https://github.com/plaid/income-sample instead
+
+
+@app.route('/api/income/verification/paystubs', methods=['GET'])
+def get_income_verification_paystubs():
+    response = client.income_verification.get_paystubs(access_token=access_token)
+    pretty_print_response(response.dict())
+    return jsonify({'error': None, 'paystubs': response.dict()})
 
 
 # Retrieve high-level information about an Item
