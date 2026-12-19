@@ -598,7 +598,9 @@ func holdings(c *gin.Context) {
 func liabilities(c *gin.Context) {
 	ctx := context.Background()
 
-	liabilitiesGetResp, err := client.Liabilities.Get(ctx, &plaid.LiabilitiesGetRequest{AccessToken: accessToken})
+	liabilitiesGetResp, err := client.Liabilities.Get(ctx, &plaid.LiabilitiesGetRequest{
+		AccessToken: accessToken,
+	})
 	if err != nil {
 		renderError(c, err)
 		return
