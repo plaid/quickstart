@@ -246,6 +246,8 @@ func getAccessToken(c *gin.Context) {
 func createLinkTokenForPayment(c *gin.Context) {
 	ctx := context.Background()
 
+	paymentUserID := createPaymentUserID()
+
 	// Create payment recipient
 	paymentRecipientCreateResp, err := client.PaymentInitiation.CreateRecipient(ctx, &plaid.PaymentInitiationRecipientCreateRequest{
 		Name: "Harry Potter",
@@ -263,11 +265,15 @@ func createLinkTokenForPayment(c *gin.Context) {
 	}
 
 	// Create payment
-	paymentCreateResp, err := client.PaymentInitiation.CreatePayment(ctx, &plaid.PaymentInitiationPaymentCreateRequest{
+	paymentCreateRequest := &plaid.PaymentInitiationPaymentCreateRequest{
 		RecipientID: paymentRecipientCreateResp.RecipientID,
 		Reference:   "paymentRef",
 		Amount:      &plaid.PaymentAmount{Currency: plaid.PaymentAmountCurrencyGbp, Value: 1.34},
-	})
+	}
+	if paymentUserID != "" {
+		paymentCreateRequest.UserID = plaid.String(paymentUserID)
+	}
+	paymentCreateResp, err := client.PaymentInitiation.CreatePayment(ctx, paymentCreateRequest)
 	if err != nil {
 		renderError(c, err)
 		return
@@ -281,7 +287,7 @@ func createLinkTokenForPayment(c *gin.Context) {
 	// Create the link_token
 	linkToken, err := linkTokenCreate(&plaid.LinkTokenCreateRequestPaymentInitiation{
 		PaymentID: plaid.String(paymentID),
-	})
+	}, paymentUserID)
 	if err != nil {
 		renderError(c, err)
 		return
@@ -619,7 +625,7 @@ func createPublicToken(c *gin.Context) {
 }
 
 func createLinkToken(c *gin.Context) {
-	linkToken, err := linkTokenCreate(nil)
+	linkToken, err := linkTokenCreate(nil, "")
 	if err != nil {
 		renderError(c, err)
 		return
@@ -681,6 +687,7 @@ func isCraProductList(products []plaid.Products) bool {
 // linkTokenCreate creates a link token using the specified parameters
 func linkTokenCreate(
 	paymentInitiation *plaid.LinkTokenCreateRequestPaymentInitiation,
+	paymentUserID string,
 ) (string, error) {
 	ctx := context.Background()
 
@@ -705,6 +712,11 @@ func linkTokenCreate(
 		request.PaymentInitiation = paymentInitiation
 		// The 'payment_initiation' product has to be the only element in the 'products' list.
 		request.Products = []plaid.Products{plaid.ProductsPaymentInitiation}
+		if paymentUserID != "" {
+			// Use user_id in place of the user object
+			request.UserID = plaid.String(paymentUserID)
+			request.User = nil
+		}
 	} else {
 		request.Products = products
 	}
@@ -744,6 +756,29 @@ func linkTokenCreate(
 	}
 
 	return linkTokenCreateResp.LinkToken, nil
+}
+
+// Newer Plaid clients must pass a user_id from /user/create to Payment Initiation. Clients on the
+// older user API reject the identity field (or return a user_token), and their legacy user_id is
+// rejected by /payment_initiation/payment/create, so they omit user_id entirely.
+func createPaymentUserID() string {
+	userCreateResp, err := client.User.Create(context.Background(), &plaid.UserCreateRequest{
+		// Typically this will be a user ID number from your application.
+		ClientUserID: "user_" + uuid.New().String(),
+		Identity: &plaid.ClientUserIdentity{
+			Name: &plaid.ClientUserIdentityName{
+				GivenName:  "Harry",
+				FamilyName: "Potter",
+			},
+			Emails: []*plaid.ClientUserIdentityEmail{
+				{Data: "harrypotter@example.com", Primary: true},
+			},
+		},
+	})
+	if err != nil || userCreateResp.UserToken != nil {
+		return ""
+	}
+	return userCreateResp.UserID
 }
 
 // Create a user token which can be used for Plaid Check, Income, or Multi-Item link flows

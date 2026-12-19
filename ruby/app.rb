@@ -508,6 +508,29 @@ def nil_if_empty_envvar(field)
   end
 end
 
+# Newer Plaid clients must pass a user_id from /user/create to Payment Initiation. Clients on the
+# older user API reject the identity field (or return a user_token), and their legacy user_id is
+# rejected by /payment_initiation/payment/create, so they omit user_id entirely.
+def create_payment_user_id(plaid_client)
+  user = plaid_client.user.create(
+    # Typically this will be a user ID number from your application.
+    client_user_id: 'user_' + SecureRandom.uuid,
+    identity: {
+      name: {
+        given_name: 'Harry',
+        family_name: 'Potter'
+      },
+      emails: [{
+        data: 'harrypotter@example.com',
+        primary: true
+      }]
+    }
+  )
+  user.user_token ? nil : user.user_id
+rescue Plaid::Errors::ApiError
+  nil
+end
+
 # This functionality is only relevant for the UK/EU Payment Initiation product.
 # Sets the payment token in memory on the server side. We generate a new
 # payment token so that the developer is not required to supply one.
@@ -516,6 +539,8 @@ end
 # - https://plaid.com/docs/payment-initiation/
 # - https://plaid.com/docs/#payment-initiation-create-link-token-request
 post '/api/create_link_token_for_payment' do
+  payment_user_id = create_payment_user_id(client)
+
   payment_initiation_recipient_create_request = {
     name: 'Bruce Wayne',
     iban: 'GB33BUKB20201555555555',
@@ -550,6 +575,7 @@ post '/api/create_link_token_for_payment' do
       currency: 'GBP'
     }
   }
+  payment_initiation_payment_create_request[:user_id] = payment_user_id if payment_user_id
   create_payment_response = client.payment_initiation.create_payment(
     **payment_initiation_payment_create_request
   )
@@ -576,6 +602,11 @@ post '/api/create_link_token_for_payment' do
     },
     redirect_uri: nil_if_empty_envvar('PLAID_REDIRECT_URI')
   }
+  if payment_user_id
+    # Use user_id in place of the user object
+    link_token_create_request[:user_id] = payment_user_id
+    link_token_create_request.delete(:user)
+  end
   link_response = client.link.create_token(**link_token_create_request)
   pretty_print_response(link_response.to_h)
   content_type :json

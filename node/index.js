@@ -243,6 +243,31 @@ app.post('/api/create_user_token', function (request, response, next) {
 });
 
 
+// Newer Plaid clients must pass a user_id from /user/create to Payment Initiation. Clients on the
+// older user API reject the identity field (or return a user_token), and their legacy user_id is
+// rejected by /payment_initiation/payment/create, so they omit user_id entirely.
+async function createPaymentUserId() {
+  try {
+    const user = await client.user.create({
+      // Typically this will be a user ID number from your application.
+      client_user_id: 'user_' + uuidv4(),
+      identity: {
+        name: {
+          given_name: 'Harry',
+          family_name: 'Potter',
+        },
+        emails: [{
+          data: 'harrypotter@example.com',
+          primary: true,
+        }],
+      },
+    });
+    return user.user_token ? null : user.user_id;
+  } catch (error) {
+    return null;
+  }
+}
+
 // Create a link token with configs which we can then use to initialize Plaid Link client-side
 // for a 'payment-initiation' flow.
 // See:
@@ -253,6 +278,8 @@ app.post(
   function (request, response, next) {
     Promise.resolve()
       .then(async function () {
+        const userId = await createPaymentUserId();
+
         const createRecipientResponse =
           await client.paymentInitiation.createRecipient({
             name: 'Harry Potter',
@@ -267,15 +294,19 @@ app.post(
         const recipientId = createRecipientResponse.recipient_id;
         prettyPrintResponse(createRecipientResponse);
 
+        const paymentRequest = {
+          recipient_id: recipientId,
+          reference: 'paymentRef',
+          amount: {
+            value: 1.23,
+            currency: 'GBP',
+          },
+        };
+        if (userId) {
+          paymentRequest.user_id = userId;
+        }
         const createPaymentResponse =
-          await client.paymentInitiation.createPayment({
-            recipient_id: recipientId,
-            reference: 'paymentRef',
-            amount: {
-              value: 1.23,
-              currency: 'GBP',
-            },
-          });
+          await client.paymentInitiation.createPayment(paymentRequest);
         prettyPrintResponse(createPaymentResponse);
         const paymentId = createPaymentResponse.payment_id;
 
@@ -300,6 +331,11 @@ app.post(
             payment_id: paymentId,
           },
         };
+        if (userId) {
+          // Use user_id in place of the user object
+          configs.user_id = userId;
+          delete configs.user;
+        }
         if (PLAID_REDIRECT_URI !== '') {
           configs.redirect_uri = PLAID_REDIRECT_URI;
         }

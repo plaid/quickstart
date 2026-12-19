@@ -92,9 +92,37 @@ def info():
     })
 
 
+# Newer Plaid clients must pass a user_id from /user/create to Payment Initiation. Clients on the
+# older user API reject the identity field (or return a user_token), and their legacy user_id is
+# rejected by /payment_initiation/payment/create, so they omit user_id entirely.
+def create_payment_user_id():
+    try:
+        user_response = client.user.create(
+            # Typically this will be a user ID number from your application.
+            client_user_id="user_" + str(uuid.uuid4()),
+            identity={
+                "name": {
+                    "given_name": "Harry",
+                    "family_name": "Potter"
+                },
+                "emails": [{
+                    "data": 'harrypotter@example.com',
+                    "primary": True
+                }]
+            }
+        )
+    except ApiError:
+        return None
+    if user_response.user_token is not None:
+        return None
+    return user_response.user_id
+
+
 @app.route('/api/create_link_token_for_payment', methods=['POST'])
 def create_link_token_for_payment():
     global payment_id
+    payment_user_id = create_payment_user_id()
+
     response = client.payment_initiation.create_recipient(
         name='John Doe',
         bacs={'account': '26207729', 'sort_code': '560029'},
@@ -107,7 +135,7 @@ def create_link_token_for_payment():
     )
     recipient_id = response.recipient_id
 
-    response = client.payment_initiation.create_payment(
+    payment_request: dict[str, Any] = dict(
         recipient_id=recipient_id,
         reference='TestPayment',
         amount={
@@ -115,6 +143,9 @@ def create_link_token_for_payment():
             'value': 100.00
         }
     )
+    if payment_user_id:
+        payment_request['user_id'] = payment_user_id
+    response = client.payment_initiation.create_payment(**payment_request)
     pretty_print_response(response.dict())
 
     # We store the payment_id in memory for demo purposes - in production, store it in a secure
@@ -138,6 +169,11 @@ def create_link_token_for_payment():
             'payment_id': payment_id
         }
     )
+
+    if payment_user_id:
+        # Use user_id in place of the user object
+        linkRequest['user_id'] = payment_user_id
+        del linkRequest['user']
 
     if PLAID_REDIRECT_URI is not None:
         linkRequest['redirect_uri']=PLAID_REDIRECT_URI
