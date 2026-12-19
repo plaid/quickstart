@@ -128,6 +128,7 @@ func main() {
 	r.POST("/api/create_user_token", createUserToken)
 	r.GET("/api/investments_transactions", investmentTransactions)
 	r.GET("/api/holdings", holdings)
+	r.GET("/api/liabilities", liabilities)
 	r.GET("/api/assets", assets)
 	r.GET("/api/transfer_authorize", transferAuthorize)
 	r.GET("/api/transfer_create", transferCreate)
@@ -591,6 +592,22 @@ func holdings(c *gin.Context) {
 
 	c.JSON(http.StatusOK, gin.H{
 		"holdings": holdingsGetResp,
+	})
+}
+
+func liabilities(c *gin.Context) {
+	ctx := context.Background()
+
+	liabilitiesGetResp, err := client.Liabilities.Get(ctx, &plaid.LiabilitiesGetRequest{
+		AccessToken: accessToken,
+	})
+	if err != nil {
+		renderError(c, err)
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{
+		"liabilities": liabilitiesGetResp,
 	})
 }
 

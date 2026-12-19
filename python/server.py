@@ -450,6 +450,16 @@ def get_holdings():
     return jsonify({'error': None, 'holdings': response.dict()})
 
 
+# https://plaid.com/docs/api/products/liabilities/
+
+
+@app.route('/api/liabilities', methods=['GET'])
+def get_liabilities():
+    response = client.liabilities.get(access_token=access_token)
+    pretty_print_response(response.dict())
+    return jsonify({'error': None, 'liabilities': response.dict()})
+
+
 # Retrieve Investment Transactions for an Item
 # https://plaid.com/docs/#investments
 
