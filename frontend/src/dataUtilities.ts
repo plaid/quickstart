@@ -745,7 +745,7 @@ export const transformLiabilitiesData = (data: LiabilitiesDataResponse) => {
   const liabilitiesData = data.liabilities.liabilities;
   //console.log(liabilitiesData)
   //console.log("random")
-  const credit = liabilitiesData.credit!.map((credit) => {
+  const credit = (liabilitiesData.credit ?? []).map((credit) => {
     const account = data.liabilities.accounts.filter(
       (acc) => acc.account_id === credit.account_id
     )[0];
@@ -761,7 +761,7 @@ export const transformLiabilitiesData = (data: LiabilitiesDataResponse) => {
     return obj;
   });
 
-  const mortgages = liabilitiesData.mortgage?.map((mortgage) => {
+  const mortgages = (liabilitiesData.mortgage ?? []).map((mortgage) => {
     const account = data.liabilities.accounts.filter(
       (acc) => acc.account_id === mortgage.account_id
     )[0];
@@ -777,7 +777,7 @@ export const transformLiabilitiesData = (data: LiabilitiesDataResponse) => {
     return obj;
   });
 
-  const student = liabilitiesData.student?.map((student) => {
+  const student = (liabilitiesData.student ?? []).map((student) => {
     const account = data.liabilities.accounts.filter(
       (acc) => acc.account_id === student.account_id
     )[0];
@@ -793,7 +793,7 @@ export const transformLiabilitiesData = (data: LiabilitiesDataResponse) => {
     return obj;
   });
 
-  return credit!.concat(mortgages!).concat(student!);
+  return [...credit, ...mortgages, ...student];
 };
 
 export const transformSignalData = (data: SignalEvaluateResponse) => {
@@ -888,13 +888,9 @@ interface PaymentData {
 }
 
 export const transformPaymentData = (data: PaymentData) => {
-  const statusUpdate =
-    typeof data.payment.last_status_update === "string"
-      ? data.payment.last_status_update.replace("T", " ").replace("Z", "")
-      : new Date(data.payment.last_status_update * 1000) // Java data comes as timestamp
-          .toISOString()
-          .replace("T", " ")
-          .replace("Z", "");
+  const statusUpdate = data.payment.last_status_update
+    .replace("T", " ")
+    .replace("Z", "");
   return [
     {
       paymentId: data.payment.payment_id,
