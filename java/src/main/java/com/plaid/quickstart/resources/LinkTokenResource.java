@@ -100,8 +100,8 @@ public class LinkTokenResource {
       LinkTokenCreateRequestCraOptions._FinalStage options =
         LinkTokenCreateRequestCraOptions.builder().daysRequested(60);
       if (correctedPlaidProducts.contains(Products.CRA_INCOME_INSIGHTS)) {
-        // Integrations with a default Income Insights version configured (such as V1)
-        // can omit this to keep that version.
+        // income_insights_version is only needed by clients with no default
+        // Income Insights version. It's set here so the sample works for every client.
         options.incomeInsights(LinkTokenCreateRequestCraOptionsIncomeInsights.builder()
           .incomeInsightsVersion(IncomeInsightsVersion.II2)
           .build());
