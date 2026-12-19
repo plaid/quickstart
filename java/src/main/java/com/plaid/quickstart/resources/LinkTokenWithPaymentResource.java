@@ -10,18 +10,21 @@ import com.plaid.client.types.CountryCode;
 import com.plaid.client.resources.paymentinitiation.requests.PaymentInitiationPaymentCreateRequest;
 import com.plaid.client.types.PaymentInitiationPaymentCreateResponse;
 import com.plaid.client.resources.link.requests.LinkTokenCreateRequest;
-import com.plaid.client.types.LinkTokenCreateRequestUser;
 import com.plaid.client.types.LinkTokenCreateResponse;
 import com.plaid.client.types.PaymentInitiationRecipientCreateResponse;
 import com.plaid.client.types.PaymentInitiationAddress;
 import com.plaid.client.resources.paymentinitiation.requests.PaymentInitiationRecipientCreateRequest;
 import com.plaid.client.types.LinkTokenCreateRequestPaymentInitiation;
+import com.plaid.client.types.ClientUserIdentity;
+import com.plaid.client.types.ClientUserIdentityEmail;
+import com.plaid.client.types.ClientUserIdentityName;
+import com.plaid.client.resources.user.requests.UserCreateRequest;
+import com.plaid.client.types.UserCreateResponse;
 import com.plaid.quickstart.PlaidApiHelper;
 import com.plaid.quickstart.QuickstartApplication;
 
 import java.util.Arrays;
 import java.util.List;
-import java.util.Date;
 
 import jakarta.ws.rs.POST;
 import jakarta.ws.rs.Path;
@@ -40,7 +43,33 @@ public class LinkTokenWithPaymentResource {
     this.redirectUri = redirectUri;
   }
 
+  private String createPaymentUserId() {
+    ClientUserIdentity identity = ClientUserIdentity.builder()
+      .name(ClientUserIdentityName.builder()
+        .givenName("Harry")
+        .familyName("Potter")
+        .build())
+      .emails(Arrays.asList(ClientUserIdentityEmail.builder()
+        .data("harrypotter@example.com")
+        .primary(true)
+        .build()))
+      .build();
+
+    UserCreateRequest userCreateRequest = UserCreateRequest.builder()
+      .clientUserId("quickstart-payment-user")
+      // with_upgraded_user is only needed by clients on the legacy User APIs.
+      // It's set here so the sample works for every client.
+      .withUpgradedUser(true)
+      .identity(identity)
+      .build();
+
+    UserCreateResponse userResponse = PlaidApiHelper.callPlaid(
+      () -> plaidClient.user().create(userCreateRequest));
+    return userResponse.getUserId();
+  }
+
   @POST public LinkTokenResource.LinkToken getLinkToken() throws IOException {
+    String paymentUserId = createPaymentUserId();
 
     PaymentInitiationAddress address = PaymentInitiationAddress.builder()
     .city("City")
@@ -70,6 +99,7 @@ public class LinkTokenWithPaymentResource {
       .recipientId(recipientId)
       .reference("reference")
       .amount(amount)
+      .userId(paymentUserId)
       .build();
 
     PaymentInitiationPaymentCreateResponse paymentResponseBody = PlaidApiHelper.callPlaid(
@@ -82,18 +112,10 @@ public class LinkTokenWithPaymentResource {
       .paymentId(paymentId)
       .build();
 
-    // This should correspond to a unique id for the current user.
-    // Typically, this will be a user ID number from your application.
-    // Personally identifiable information, such as an email address or phone number, should not be used here.
-    String clientUserId = Long.toString((new Date()).getTime());
-    LinkTokenCreateRequestUser user = LinkTokenCreateRequestUser.builder()
-		.clientUserId(clientUserId)
-		.build();
-
 		LinkTokenCreateRequest request = LinkTokenCreateRequest.builder()
 			.clientName("Quickstart Client")
 			.language("en")
-			.user(user)
+			.userId(paymentUserId)
       // The 'payment_initiation' product has to be the only element in the 'products' list.
 			.products(Arrays.asList(Products.PAYMENT_INITIATION))
       // Institutions from all listed countries will be shown.

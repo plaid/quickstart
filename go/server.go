@@ -247,6 +247,12 @@ func getAccessToken(c *gin.Context) {
 func createLinkTokenForPayment(c *gin.Context) {
 	ctx := context.Background()
 
+	paymentUserID, err := createPaymentUserID()
+	if err != nil {
+		renderError(c, err)
+		return
+	}
+
 	// Create payment recipient
 	paymentRecipientCreateResp, err := client.PaymentInitiation.CreateRecipient(ctx, &plaid.PaymentInitiationRecipientCreateRequest{
 		Name: "Harry Potter",
@@ -266,6 +272,7 @@ func createLinkTokenForPayment(c *gin.Context) {
 	// Create payment
 	paymentCreateResp, err := client.PaymentInitiation.CreatePayment(ctx, &plaid.PaymentInitiationPaymentCreateRequest{
 		RecipientID: paymentRecipientCreateResp.RecipientID,
+		UserID:      plaid.String(paymentUserID),
 		Reference:   "paymentRef",
 		Amount:      &plaid.PaymentAmount{Currency: plaid.PaymentAmountCurrencyGbp, Value: 1.34},
 	})
@@ -282,7 +289,7 @@ func createLinkTokenForPayment(c *gin.Context) {
 	// Create the link_token
 	linkToken, err := linkTokenCreate(&plaid.LinkTokenCreateRequestPaymentInitiation{
 		PaymentID: plaid.String(paymentID),
-	})
+	}, paymentUserID)
 	if err != nil {
 		renderError(c, err)
 		return
@@ -636,7 +643,7 @@ func createPublicToken(c *gin.Context) {
 }
 
 func createLinkToken(c *gin.Context) {
-	linkToken, err := linkTokenCreate(nil)
+	linkToken, err := linkTokenCreate(nil, "")
 	if err != nil {
 		renderError(c, err)
 		return
@@ -698,6 +705,7 @@ func isCraProductList(products []plaid.Products) bool {
 // linkTokenCreate creates a link token using the specified parameters
 func linkTokenCreate(
 	paymentInitiation *plaid.LinkTokenCreateRequestPaymentInitiation,
+	paymentUserID string,
 ) (string, error) {
 	ctx := context.Background()
 
@@ -722,38 +730,40 @@ func linkTokenCreate(
 		request.PaymentInitiation = paymentInitiation
 		// The 'payment_initiation' product has to be the only element in the 'products' list.
 		request.Products = []plaid.Products{plaid.ProductsPaymentInitiation}
+		request.UserID = plaid.String(paymentUserID)
+		request.User = nil
 	} else {
 		request.Products = products
-	}
 
-	if containsProduct(products, plaid.ProductsStatements) {
-		request.Statements = &plaid.LinkTokenCreateRequestStatements{
-			StartDate: time.Now().Local().Add(-30 * 24 * time.Hour),
-			EndDate:   time.Now().Local(),
+		if containsProduct(products, plaid.ProductsStatements) {
+			request.Statements = &plaid.LinkTokenCreateRequestStatements{
+				StartDate: time.Now().Local().Add(-30 * 24 * time.Hour),
+				EndDate:   time.Now().Local(),
+			}
 		}
-	}
 
-	if isCraProductList(products) {
-		// Use user_token if available, otherwise use user_id
-		if userToken != "" {
-			fmt.Println("Creating link token with user_token:", userToken)
-			request.UserToken = plaid.String(userToken)
-			// Keep user object when using user_token
-		} else if userID != "" {
-			fmt.Println("Creating link token with user_id:", userID)
-			request.UserID = plaid.String(userID)
-			// Remove user object when using user_id
-			request.User = nil
-		} else {
-			fmt.Println("ERROR: Both userToken and userID are empty!")
-		}
-		request.ConsumerReportPermissiblePurpose = plaid.ConsumerReportPermissiblePurposeAccountReviewCredit.Ptr()
-		request.CraOptions = &plaid.LinkTokenCreateRequestCraOptions{DaysRequested: 60}
-		if containsProduct(products, plaid.ProductsCraIncomeInsights) {
-			// income_insights_version is only needed by clients with no default
-			// Income Insights version. It's set here so the sample works for every client.
-			request.CraOptions.IncomeInsights = &plaid.LinkTokenCreateRequestCraOptionsIncomeInsights{
-				IncomeInsightsVersion: plaid.IncomeInsightsVersionIi2.Ptr(),
+		if isCraProductList(products) {
+			// Use user_token if available, otherwise use user_id
+			if userToken != "" {
+				fmt.Println("Creating link token with user_token:", userToken)
+				request.UserToken = plaid.String(userToken)
+				// Keep user object when using user_token
+			} else if userID != "" {
+				fmt.Println("Creating link token with user_id:", userID)
+				request.UserID = plaid.String(userID)
+				// Remove user object when using user_id
+				request.User = nil
+			} else {
+				fmt.Println("ERROR: Both userToken and userID are empty!")
+			}
+			request.ConsumerReportPermissiblePurpose = plaid.ConsumerReportPermissiblePurposeAccountReviewCredit.Ptr()
+			request.CraOptions = &plaid.LinkTokenCreateRequestCraOptions{DaysRequested: 60}
+			if containsProduct(products, plaid.ProductsCraIncomeInsights) {
+				// income_insights_version is only needed by clients with no default
+				// Income Insights version. It's set here so the sample works for every client.
+				request.CraOptions.IncomeInsights = &plaid.LinkTokenCreateRequestCraOptionsIncomeInsights{
+					IncomeInsightsVersion: plaid.IncomeInsightsVersionIi2.Ptr(),
+				}
 			}
 		}
 	}
@@ -768,6 +778,29 @@ func linkTokenCreate(
 	}
 
 	return linkTokenCreateResp.LinkToken, nil
+}
+
+func createPaymentUserID() (string, error) {
+	userCreateResp, err := client.User.Create(context.Background(), &plaid.UserCreateRequest{
+		ClientUserID: "quickstart-payment-user",
+		// with_upgraded_user is only needed by clients on the legacy User APIs.
+		// It's set here so the sample works for every client.
+		WithUpgradedUser: plaid.Bool(true),
+		Identity: &plaid.ClientUserIdentity{
+			Name: &plaid.ClientUserIdentityName{
+				GivenName:  "Harry",
+				FamilyName: "Potter",
+			},
+			Emails: []*plaid.ClientUserIdentityEmail{
+				{Data: "harrypotter@example.com", Primary: true},
+			},
+		},
+	})
+	if err != nil {
+		return "", err
+	}
+	fmt.Println("payment user id: " + userCreateResp.UserID)
+	return userCreateResp.UserID, nil
 }
 
 // Create a user token which can be used for Plaid Check, Income, or Multi-Item link flows

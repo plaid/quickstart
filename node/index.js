@@ -250,6 +250,27 @@ app.post('/api/create_user_token', function (request, response, next) {
 });
 
 
+async function createPaymentUserId() {
+  const user = await client.user.create({
+    client_user_id: 'quickstart-payment-user',
+    // with_upgraded_user is only needed by clients on the legacy User APIs.
+    // It's set here so the sample works for every client.
+    with_upgraded_user: true,
+    identity: {
+      name: {
+        given_name: 'Harry',
+        family_name: 'Potter',
+      },
+      emails: [{
+        data: 'harrypotter@example.com',
+        primary: true,
+      }],
+    },
+  });
+  prettyPrintResponse(user);
+  return user.user_id;
+}
+
 // Create a link token with configs which we can then use to initialize Plaid Link client-side
 // for a 'payment-initiation' flow.
 // See:
@@ -260,6 +281,8 @@ app.post(
   function (request, response, next) {
     Promise.resolve()
       .then(async function () {
+        const userId = await createPaymentUserId();
+
         const createRecipientResponse =
           await client.paymentInitiation.createRecipient({
             name: 'Harry Potter',
@@ -277,6 +300,7 @@ app.post(
         const createPaymentResponse =
           await client.paymentInitiation.createPayment({
             recipient_id: recipientId,
+            user_id: userId,
             reference: 'paymentRef',
             amount: {
               value: 1.23,
@@ -292,12 +316,7 @@ app.post(
 
         const configs = {
           client_name: 'Plaid Quickstart',
-          user: {
-            // This should correspond to a unique id for the current user.
-            // Typically, this will be a user ID number from your application.
-            // Personally identifiable information, such as an email address or phone number, should not be used here.
-            client_user_id: uuidv4(),
-          },
+          user_id: userId,
           // Institutions from all listed countries will be shown.
           country_codes: PLAID_COUNTRY_CODES,
           language: 'en',

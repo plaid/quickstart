@@ -524,6 +524,27 @@ def nil_if_empty_envvar(field)
   end
 end
 
+def create_payment_user_id(plaid_client)
+  user = plaid_client.user.create(
+    client_user_id: 'quickstart-payment-user',
+    # with_upgraded_user is only needed by clients on the legacy User APIs.
+    # It's set here so the sample works for every client.
+    with_upgraded_user: true,
+    identity: {
+      name: {
+        given_name: 'Harry',
+        family_name: 'Potter'
+      },
+      emails: [{
+        data: 'harrypotter@example.com',
+        primary: true
+      }]
+    }
+  )
+  pretty_print_response(user.to_h)
+  user.user_id
+end
+
 # This functionality is only relevant for the UK/EU Payment Initiation product.
 # Sets the payment token in memory on the server side. We generate a new
 # payment token so that the developer is not required to supply one.
@@ -532,6 +553,8 @@ end
 # - https://plaid.com/docs/payment-initiation/
 # - https://plaid.com/docs/#payment-initiation-create-link-token-request
 post '/api/create_link_token_for_payment' do
+  payment_user_id = create_payment_user_id(client)
+
   payment_initiation_recipient_create_request = {
     name: 'Bruce Wayne',
     iban: 'GB33BUKB20201555555555',
@@ -560,6 +583,7 @@ post '/api/create_link_token_for_payment' do
 
   payment_initiation_payment_create_request = {
     recipient_id: recipient_id,
+    user_id: payment_user_id,
     reference: 'testpayment',
     amount: {
       value: 100.00,
@@ -573,12 +597,7 @@ post '/api/create_link_token_for_payment' do
 
   link_token_create_request = {
     client_name: 'Plaid Quickstart',
-    user: {
-      # This should correspond to a unique id for the current user.
-      # Typically, this will be a user ID number from your application.
-      # Personally identifiable information, such as an email address or phone number, should not be used here.
-      client_user_id: 'user-id'
-    },
+    user_id: payment_user_id,
 
     # Institutions from all listed countries will be shown.
     country_codes: ENV['PLAID_COUNTRY_CODES'].split(','),

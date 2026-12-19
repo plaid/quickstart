@@ -92,9 +92,32 @@ def info():
     })
 
 
+def create_payment_user_id():
+    user_response = client.user.create(
+        client_user_id="quickstart-payment-user",
+        # with_upgraded_user is only needed by clients on the legacy User APIs.
+        # It's set here so the sample works for every client.
+        with_upgraded_user=True,
+        identity={
+            "name": {
+                "given_name": "Harry",
+                "family_name": "Potter"
+            },
+            "emails": [{
+                "data": 'harrypotter@example.com',
+                "primary": True
+            }]
+        }
+    )
+    pretty_print_response(user_response.dict())
+    return user_response.user_id
+
+
 @app.route('/api/create_link_token_for_payment', methods=['POST'])
 def create_link_token_for_payment():
     global payment_id
+    payment_user_id = create_payment_user_id()
+
     response = client.payment_initiation.create_recipient(
         name='John Doe',
         bacs={'account': '26207729', 'sort_code': '560029'},
@@ -109,6 +132,7 @@ def create_link_token_for_payment():
 
     response = client.payment_initiation.create_payment(
         recipient_id=recipient_id,
+        user_id=payment_user_id,
         reference='TestPayment',
         amount={
             'currency': 'GBP',
@@ -128,12 +152,7 @@ def create_link_token_for_payment():
         # Institutions from all listed countries will be shown.
         country_codes=PLAID_COUNTRY_CODES,
         language='en',
-        user={
-            # This should correspond to a unique id for the current user.
-            # Typically, this will be a user ID number from your application.
-            # Personally identifiable information, such as an email address or phone number, should not be used here.
-            'client_user_id': str(time.time())
-        },
+        user_id=payment_user_id,
         payment_initiation={
             'payment_id': payment_id
         }
