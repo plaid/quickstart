@@ -508,13 +508,11 @@ def nil_if_empty_envvar(field)
   end
 end
 
-# Newer Plaid clients must pass a user_id from /user/create to Payment Initiation. Clients on the
-# older user API reject the identity field (or return a user_token), and their legacy user_id is
-# rejected by /payment_initiation/payment/create, so they omit user_id entirely.
 def create_payment_user_id(plaid_client)
   user = plaid_client.user.create(
     # Typically this will be a user ID number from your application.
     client_user_id: 'user_' + SecureRandom.uuid,
+    with_upgraded_user: true, # Lets clients on the legacy User APIs create a user_id that Payment Initiation accepts. Their existing users are unaffected.
     identity: {
       name: {
         given_name: 'Harry',
@@ -526,9 +524,7 @@ def create_payment_user_id(plaid_client)
       }]
     }
   )
-  user.user_token ? nil : user.user_id
-rescue Plaid::Errors::ApiError
-  nil
+  user.user_id
 end
 
 # This functionality is only relevant for the UK/EU Payment Initiation product.
@@ -569,13 +565,13 @@ post '/api/create_link_token_for_payment' do
 
   payment_initiation_payment_create_request = {
     recipient_id: recipient_id,
+    user_id: payment_user_id,
     reference: 'testpayment',
     amount: {
       value: 100.00,
       currency: 'GBP'
     }
   }
-  payment_initiation_payment_create_request[:user_id] = payment_user_id if payment_user_id
   create_payment_response = client.payment_initiation.create_payment(
     **payment_initiation_payment_create_request
   )
@@ -583,12 +579,7 @@ post '/api/create_link_token_for_payment' do
 
   link_token_create_request = {
     client_name: 'Plaid Quickstart',
-    user: {
-      # This should correspond to a unique id for the current user.
-      # Typically, this will be a user ID number from your application.
-      # Personally identifiable information, such as an email address or phone number, should not be used here.
-      client_user_id: 'user-id'
-    },
+    user_id: payment_user_id,
 
     # Institutions from all listed countries will be shown.
     country_codes: ENV['PLAID_COUNTRY_CODES'].split(','),
@@ -602,11 +593,6 @@ post '/api/create_link_token_for_payment' do
     },
     redirect_uri: nil_if_empty_envvar('PLAID_REDIRECT_URI')
   }
-  if payment_user_id
-    # Use user_id in place of the user object
-    link_token_create_request[:user_id] = payment_user_id
-    link_token_create_request.delete(:user)
-  end
   link_response = client.link.create_token(**link_token_create_request)
   pretty_print_response(link_response.to_h)
   content_type :json

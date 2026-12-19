@@ -92,29 +92,22 @@ def info():
     })
 
 
-# Newer Plaid clients must pass a user_id from /user/create to Payment Initiation. Clients on the
-# older user API reject the identity field (or return a user_token), and their legacy user_id is
-# rejected by /payment_initiation/payment/create, so they omit user_id entirely.
 def create_payment_user_id():
-    try:
-        user_response = client.user.create(
-            # Typically this will be a user ID number from your application.
-            client_user_id="user_" + str(uuid.uuid4()),
-            identity={
-                "name": {
-                    "given_name": "Harry",
-                    "family_name": "Potter"
-                },
-                "emails": [{
-                    "data": 'harrypotter@example.com',
-                    "primary": True
-                }]
-            }
-        )
-    except ApiError:
-        return None
-    if user_response.user_token is not None:
-        return None
+    user_response = client.user.create(
+        # Typically this will be a user ID number from your application.
+        client_user_id="user_" + str(uuid.uuid4()),
+        with_upgraded_user=True,  # Lets clients on the legacy User APIs create a user_id that Payment Initiation accepts. Their existing users are unaffected.
+        identity={
+            "name": {
+                "given_name": "Harry",
+                "family_name": "Potter"
+            },
+            "emails": [{
+                "data": 'harrypotter@example.com',
+                "primary": True
+            }]
+        }
+    )
     return user_response.user_id
 
 
@@ -135,17 +128,15 @@ def create_link_token_for_payment():
     )
     recipient_id = response.recipient_id
 
-    payment_request: dict[str, Any] = dict(
+    response = client.payment_initiation.create_payment(
         recipient_id=recipient_id,
+        user_id=payment_user_id,
         reference='TestPayment',
         amount={
             'currency': 'GBP',
             'value': 100.00
         }
     )
-    if payment_user_id:
-        payment_request['user_id'] = payment_user_id
-    response = client.payment_initiation.create_payment(**payment_request)
     pretty_print_response(response.dict())
 
     # We store the payment_id in memory for demo purposes - in production, store it in a secure
@@ -159,21 +150,11 @@ def create_link_token_for_payment():
         # Institutions from all listed countries will be shown.
         country_codes=PLAID_COUNTRY_CODES,
         language='en',
-        user={
-            # This should correspond to a unique id for the current user.
-            # Typically, this will be a user ID number from your application.
-            # Personally identifiable information, such as an email address or phone number, should not be used here.
-            'client_user_id': str(time.time())
-        },
+        user_id=payment_user_id,
         payment_initiation={
             'payment_id': payment_id
         }
     )
-
-    if payment_user_id:
-        # Use user_id in place of the user object
-        linkRequest['user_id'] = payment_user_id
-        del linkRequest['user']
 
     if PLAID_REDIRECT_URI is not None:
         linkRequest['redirect_uri']=PLAID_REDIRECT_URI
