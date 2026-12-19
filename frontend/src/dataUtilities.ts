@@ -8,14 +8,12 @@ type CraCheckReportBaseReportGetResponse = Plaid.CraCheckReportBaseReportGetResp
 type CraCheckReportIncomeInsightsGetResponse = Plaid.CraCheckReportIncomeInsightsGetResponse;
 type CraCheckReportPartnerInsightsGetResponse = Plaid.CraCheckReportPartnerInsightsGetResponse;
 type IdentityGetResponse = Plaid.IdentityGetResponse;
-type IncomeVerificationPaystubsGetResponse = Plaid.IncomeVerificationPaystubsGetResponse;
 type InstitutionsGetByIdResponse = Plaid.InstitutionsGetByIdResponse;
 type InvestmentsHoldingsGetResponse = Plaid.InvestmentsHoldingsGetResponse;
 type InvestmentsTransactionsGetResponse = Plaid.InvestmentsTransactionsGetResponse;
 type ItemGetResponse = Plaid.ItemGetResponse;
 type LiabilitiesGetResponse = Plaid.LiabilitiesGetResponse;
 type PaymentInitiationPaymentGetResponse = Plaid.PaymentInitiationPaymentGetResponse;
-type Paystub = Plaid.Paystub;
 type SignalEvaluateResponse = Plaid.SignalEvaluateResponse;
 type StatementsListResponse = Plaid.StatementsListResponse;
 type Transaction = Plaid.Transaction;
@@ -145,12 +143,6 @@ interface SignalDataItem {
   daysSinceFirstPlaidConnection: string | undefined | null;
 }
 
-interface IncomePaystubsDataItem {
-  description: string;
-  currentAmount: number | null;
-  currency: number | null;
-}
-
 interface CreditReportGetItem {
   institution: string;
   accountName: string;
@@ -163,8 +155,8 @@ interface CreditReportGetItem {
 
 interface CreditInsightsGetItem {
   incomeSourcesCount: number | null;
-  historicalAnnualIncome: string | null;
-  forecastedAnnualIncome: string | null;
+  currentAnnualIncome: string | null;
+  projectedAnnualIncome: string | null;
 }
 
 interface CreditPartnerInsightsGetItem {
@@ -195,7 +187,6 @@ export type DataItem =
   | AssetsDataItem
   | TransferDataItem
   | TransferAuthorizationDataItem
-  | IncomePaystubsDataItem
   | SignalDataItem
   | StatementsDataItem
   | CreditReportGetItem
@@ -501,21 +492,6 @@ export const statementsCategories: Array<Categories> = [
   }
 ];
 
-export const incomePaystubsCategories: Array<Categories> = [
-  {
-    title: "Description",
-    field: "description",
-  },
-  {
-    title: "Current Amount",
-    field: "currentAmount",
-  },
-  {
-    title: "Currency",
-    field: "currency",
-  },
-];
-
 
 export const checkReportBaseReportCategories: Array<Categories> = [
   {
@@ -550,12 +526,12 @@ export const checkReportInsightsCategories: Array<Categories> = [
     field: "incomeSourcesCount",
   },
   {
-    title: "Historical Annual Income",
-    field: "historicalAnnualIncome",
+    title: "Current Annual Income",
+    field: "currentAnnualIncome",
   },
   {
-    title: "Forecasted Annual Income",
-    field: "forecastedAnnualIncome",
+    title: "Projected Annual Income",
+    field: "projectedAnnualIncome",
   }
 ];
 
@@ -926,30 +902,6 @@ export const transformAssetsData = (data: AssetResponseData) => {
   });
 };
 
-interface IncomePaystub {
-  paystubs: IncomeVerificationPaystubsGetResponse;
-}
-
-export const transformIncomePaystubsData = (data: IncomePaystub) => {
-  const paystubsItemsArray: Array<Paystub> = data.paystubs.paystubs;
-  var finalArray: Array<IncomePaystubsDataItem> = [];
-  for (var i = 0; i < paystubsItemsArray.length; i++) {
-    var ActualEarningVariable: any = paystubsItemsArray[i].earnings;
-    for (var j = 0; j < ActualEarningVariable.breakdown.length; j++) {
-      var payStubItem: IncomePaystubsDataItem = {
-        description:
-          paystubsItemsArray[i].employer.name +
-          "_" +
-          ActualEarningVariable.breakdown[j].description,
-        currentAmount: ActualEarningVariable.breakdown[j].current_amount,
-        currency: ActualEarningVariable.breakdown[j].iso_currency_code,
-      };
-      finalArray.push(payStubItem);
-    }
-  }
-  return finalArray;
-};
-
 export const transformBaseReportGetData = (data: CraCheckReportBaseReportGetResponse) => {
   const report = data.report;
   return report.items.flatMap((item) =>
@@ -970,14 +922,19 @@ export const transformBaseReportGetData = (data: CraCheckReportBaseReportGetResp
 
 
 export const transformIncomeInsightsData = (data: CraCheckReportIncomeInsightsGetResponse) => {
-  const report = data.report?.bank_income_summary
-  const historicalIncome = report?.historical_annual_income?.pop()
-  const forecastedIncome = report?.forecasted_annual_income?.pop()
+  const report = data.report;
+  const metrics = report?.user_summary?.income_metrics?.[0];
   return [
     {
-      incomeSourcesCount: report?.income_sources_count,
-      historicalAnnualIncome: formatCurrency(historicalIncome?.amount, historicalIncome?.iso_currency_code),
-      forecastedAnnualIncome: formatCurrency(forecastedIncome?.amount, forecastedIncome?.iso_currency_code)
+      incomeSourcesCount: report?.income_streams?.length ?? 0,
+      currentAnnualIncome: formatCurrency(
+        metrics?.current?.annual.gross_income,
+        metrics?.iso_currency_code
+      ),
+      projectedAnnualIncome: formatCurrency(
+        metrics?.projected?.annual.gross_income,
+        metrics?.iso_currency_code
+      ),
     }
   ] as Array<CreditInsightsGetItem>;
 };

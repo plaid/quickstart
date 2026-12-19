@@ -3,8 +3,10 @@ package com.plaid.quickstart.resources;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.plaid.client.types.ConsumerReportPermissiblePurpose;
 import com.plaid.client.types.CountryCode;
+import com.plaid.client.types.IncomeInsightsVersion;
 import com.plaid.client.resources.link.requests.LinkTokenCreateRequest;
 import com.plaid.client.types.LinkTokenCreateRequestCraOptions;
+import com.plaid.client.types.LinkTokenCreateRequestCraOptionsIncomeInsights;
 import com.plaid.client.types.LinkTokenCreateRequestStatements;
 import com.plaid.client.types.LinkTokenCreateRequestUser;
 import com.plaid.client.types.LinkTokenCreateResponse;
@@ -95,10 +97,16 @@ public class LinkTokenResource {
         request.user(Optional.empty());
       }
       request.consumerReportPermissiblePurpose(ConsumerReportPermissiblePurpose.ACCOUNT_REVIEW_CREDIT);
-      LinkTokenCreateRequestCraOptions options = LinkTokenCreateRequestCraOptions.builder()
-        .daysRequested(60)
-        .build();
-      request.craOptions(options);
+      LinkTokenCreateRequestCraOptions._FinalStage options =
+        LinkTokenCreateRequestCraOptions.builder().daysRequested(60);
+      if (correctedPlaidProducts.contains(Products.CRA_INCOME_INSIGHTS)) {
+        // income_insights_version is only needed by clients with no default
+        // Income Insights version. It's set here so the sample works for every client.
+        options.incomeInsights(LinkTokenCreateRequestCraOptionsIncomeInsights.builder()
+          .incomeInsightsVersion(IncomeInsightsVersion.II2)
+          .build());
+      }
+      request.craOptions(options.build());
     }
 
     LinkTokenCreateResponse responseBody = PlaidApiHelper.callPlaid(

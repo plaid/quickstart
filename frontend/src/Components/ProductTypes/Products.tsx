@@ -13,7 +13,6 @@ import {
   liabilitiesCategories,
   paymentCategories,
   assetsCategories,
-  incomePaystubsCategories,
   transferCategories,
   transferAuthorizationCategories,
   signalCategories,
@@ -29,7 +28,6 @@ import {
   transformAssetsData,
   transformTransferData,
   transformTransferAuthorizationData,
-  transformIncomePaystubsData,
   transformSignalData,
   transformStatementsData,
   transformBaseReportGetData,
@@ -181,17 +179,6 @@ const Products = () => {
             transformData={transformStatementsData}
           />
         </>
-      )}
-
-      {products.includes("income_verification") && (
-        <Endpoint
-          endpoint="income/verification/paystubs"
-          name="Income Paystubs"
-          categories={incomePaystubsCategories}
-          schema="/income/verification/paystubs"
-          description="(Deprecated) Retrieve information from the paystubs used for income verification"
-          transformData={transformIncomePaystubsData}
-          />
       )}
 
       {(products.includes("cra_base_report") || products.includes("cra_income_insights")) && (

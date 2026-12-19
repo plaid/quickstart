@@ -171,6 +171,15 @@ get '/api/holdings' do
   { holdings: product_response.to_h }.to_json
 end
 
+# https://plaid.com/docs/api/products/liabilities/
+get '/api/liabilities' do
+  liabilities_get_request = { access_token: access_token }
+  product_response = client.liabilities.get(**liabilities_get_request)
+  pretty_print_response(product_response.to_h)
+  content_type :json
+  { liabilities: product_response.to_h }.to_json
+end
+
 # Retrieve Investment Transactions for an Item
 # https://plaid.com/docs/#investments
 get '/api/investments_transactions' do
@@ -406,6 +415,13 @@ post '/api/create_link_token' do
     link_token_create_request[:cra_options] = {
       days_requested: 60
     }
+    if products.include?('cra_income_insights')
+      # income_insights_version is only needed by clients with no default
+      # Income Insights version. It's set here so the sample works for every client.
+      link_token_create_request[:cra_options][:income_insights] = {
+        income_insights_version: 'II2'
+      }
+    end
     # Use user_token if available, otherwise use user_id
     if user_token
       link_token_create_request[:user_token] = user_token

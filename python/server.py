@@ -212,6 +212,12 @@ def create_link_token():
         request['cra_options'] = {
             'days_requested': 60
         }
+        if 'cra_income_insights' in PLAID_PRODUCTS:
+            # income_insights_version is only needed by clients with no default
+            # Income Insights version. It's set here so the sample works for every client.
+            request['cra_options']['income_insights'] = {
+                'income_insights_version': 'II2'
+            }
     # create link token
     response = client.link.create_token(**request)
     return jsonify(response.dict())
@@ -467,6 +473,16 @@ def get_holdings():
     response = client.investments.get_holdings(access_token=access_token)
     pretty_print_response(response.dict())
     return jsonify({'error': None, 'holdings': response.dict()})
+
+
+# https://plaid.com/docs/api/products/liabilities/
+
+
+@app.route('/api/liabilities', methods=['GET'])
+def get_liabilities():
+    response = client.liabilities.get(access_token=access_token)
+    pretty_print_response(response.dict())
+    return jsonify({'error': None, 'liabilities': response.dict()})
 
 
 # Retrieve Investment Transactions for an Item
