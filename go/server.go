@@ -697,6 +697,7 @@ func linkTokenCreate(
 	redirectURI := PLAID_REDIRECT_URI
 
 	// This should correspond to a unique id for the current user.
+	// Typically, this will be a user ID number from your application.
 	// Personally identifiable information, such as an email address or phone number, should not be used here.
 	request := &plaid.LinkTokenCreateRequest{
 		ClientName:   "Plaid Quickstart",
@@ -783,6 +784,7 @@ func userTokenCreate() error {
 	clientUserID := time.Now().String()
 
 	request := &plaid.UserCreateRequest{
+		// Typically this will be a user ID number from your application.
 		ClientUserID: clientUserID,
 	}
 

@@ -161,6 +161,7 @@ app.post('/api/create_user_token', function (request, response, next) {
     .then(async function () {
 
       const userRequest = {
+        // Typically this will be a user ID number from your application.
         client_user_id: 'user_' + uuidv4()
       }
 

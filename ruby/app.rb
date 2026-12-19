@@ -429,6 +429,7 @@ post '/api/create_user_token' do
   client_user_id = 'user_' + SecureRandom.uuid
 
   request_data = {
+    # Typically this will be a user ID number from your application.
     client_user_id: client_user_id
   }
 

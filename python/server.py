@@ -223,6 +223,7 @@ def create_user_token():
 
     try:
         user_create_request: dict[str, Any] = dict(
+            # Typically this will be a user ID number from your application.
             client_user_id=client_user_id
         )
 
