@@ -171,8 +171,7 @@ get '/api/holdings' do
   { holdings: product_response.to_h }.to_json
 end
 
-# Retrieve Liabilities data for an Item
-# https://plaid.com/docs/#liabilities
+# https://plaid.com/docs/api/products/liabilities/
 get '/api/liabilities' do
   liabilities_get_request = { access_token: access_token }
   product_response = client.liabilities.get(**liabilities_get_request)

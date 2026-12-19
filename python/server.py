@@ -450,8 +450,7 @@ def get_holdings():
     return jsonify({'error': None, 'holdings': response.dict()})
 
 
-# Retrieve Liabilities for an Item
-# https://plaid.com/docs/#liabilities
+# https://plaid.com/docs/api/products/liabilities/
 
 
 @app.route('/api/liabilities', methods=['GET'])
