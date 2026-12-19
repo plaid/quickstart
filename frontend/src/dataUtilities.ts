@@ -691,14 +691,16 @@ export const transformInvestmentsData = (data: InvestmentData) => {
       (sec) => sec.security_id === holding.security_id
     )[0];
     const value =
-      holding.quantity == null ? null : holding.quantity * security.close_price!;
+      holding.quantity == null || security.close_price == null
+        ? null
+        : holding.quantity * security.close_price;
 
     const obj: DataItem = {
       mask: account.mask!,
       name: security.name!,
       quantity: formatCurrency(holding.quantity, ""),
       price: formatCurrency(
-        security.close_price!,
+        security.close_price,
         account.balances.iso_currency_code
       ),
       value: formatCurrency(value, account.balances.iso_currency_code),
@@ -729,7 +731,7 @@ export const transformInvestmentTransactionsData = (
     )[0];
 
     const obj: DataItem = {
-      name: security.name!,
+      name: security?.name ?? investmentTransaction.name ?? "",
       amount: investmentTransaction.amount,
       date: investmentTransaction.date,
     };
