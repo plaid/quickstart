@@ -1,26 +1,26 @@
-import type {
-  AccountBase,
-  AccountsGetResponse,
-  AssetReport,
-  AuthGetResponse,
-  CraCheckReportBaseReportGetResponse,
-  CraCheckReportIncomeInsightsGetResponse,
-  CraCheckReportPartnerInsightsGetResponse,
-  IdentityGetResponse,
-  IncomeVerificationPaystubsGetResponse,
-  InstitutionsGetByIdResponse,
-  InvestmentsHoldingsGetResponse,
-  InvestmentsTransactionsGetResponse,
-  ItemGetResponse,
-  LiabilitiesGetResponse,
-  PaymentInitiationPaymentGetResponse,
-  Paystub,
-  SignalEvaluateResponse,
-  StatementsListResponse,
-  Transaction,
-  TransferAuthorizationCreateResponse,
-  TransferCreateResponse,
-} from "plaid/dist/api";
+import type { Plaid } from "plaid";
+
+type AccountBase = Plaid.AccountBase;
+type AccountsGetResponse = Plaid.AccountsGetResponse;
+type AssetReport = Plaid.AssetReport;
+type AuthGetResponse = Plaid.AuthGetResponse;
+type CraCheckReportBaseReportGetResponse = Plaid.CraCheckReportBaseReportGetResponse;
+type CraCheckReportIncomeInsightsGetResponse = Plaid.CraCheckReportIncomeInsightsGetResponse;
+type CraCheckReportPartnerInsightsGetResponse = Plaid.CraCheckReportPartnerInsightsGetResponse;
+type IdentityGetResponse = Plaid.IdentityGetResponse;
+type IncomeVerificationPaystubsGetResponse = Plaid.IncomeVerificationPaystubsGetResponse;
+type InstitutionsGetByIdResponse = Plaid.InstitutionsGetByIdResponse;
+type InvestmentsHoldingsGetResponse = Plaid.InvestmentsHoldingsGetResponse;
+type InvestmentsTransactionsGetResponse = Plaid.InvestmentsTransactionsGetResponse;
+type ItemGetResponse = Plaid.ItemGetResponse;
+type LiabilitiesGetResponse = Plaid.LiabilitiesGetResponse;
+type PaymentInitiationPaymentGetResponse = Plaid.PaymentInitiationPaymentGetResponse;
+type Paystub = Plaid.Paystub;
+type SignalEvaluateResponse = Plaid.SignalEvaluateResponse;
+type StatementsListResponse = Plaid.StatementsListResponse;
+type Transaction = Plaid.Transaction;
+type TransferAuthorizationCreateResponse = Plaid.TransferAuthorizationCreateResponse;
+type TransferCreateResponse = Plaid.TransferCreateResponse;
 
 const formatCurrency = (
   number: number | null | undefined,
@@ -82,7 +82,7 @@ interface InvestmentsDataItem {
 }
 
 interface InvestmentsTransactionItem {
-  amount: number;
+  amount: number | null;
   date: string;
   name: string;
 }
@@ -622,16 +622,16 @@ export const transformIdentityData = (data: IdentityData) => {
   const final: Array<DataItem> = [];
   const identityData = data.identity![0];
   identityData.owners.forEach((owner) => {
-    const names = owner.names.map((name) => {
+    const names = (owner.names ?? []).map((name) => {
       return name;
     });
-    const emails = owner.emails.map((email) => {
+    const emails = (owner.emails ?? []).map((email) => {
       return email.data;
     });
-    const phones = owner.phone_numbers.map((phone) => {
+    const phones = (owner.phone_numbers ?? []).map((phone) => {
       return phone.data;
     });
-    const addresses = owner.addresses.map((address) => {
+    const addresses = (owner.addresses ?? []).map((address) => {
       const { street, city, region, postal_code } = address.data;
       const cityRegion = [city, region].filter(Boolean).join(", ");
       return [street, cityRegion, postal_code].filter(Boolean).join(" ");
@@ -690,14 +690,17 @@ export const transformInvestmentsData = (data: InvestmentData) => {
     const security = data.holdings.securities!.filter(
       (sec) => sec.security_id === holding.security_id
     )[0];
-    const value = holding.quantity * security.close_price!;
+    const value =
+      holding.quantity == null || security.close_price == null
+        ? null
+        : holding.quantity * security.close_price;
 
     const obj: DataItem = {
       mask: account.mask!,
       name: security.name!,
       quantity: formatCurrency(holding.quantity, ""),
       price: formatCurrency(
-        security.close_price!,
+        security.close_price,
         account.balances.iso_currency_code
       ),
       value: formatCurrency(value, account.balances.iso_currency_code),
@@ -728,7 +731,7 @@ export const transformInvestmentTransactionsData = (
     )[0];
 
     const obj: DataItem = {
-      name: security.name!,
+      name: security?.name ?? investmentTransaction.name ?? "",
       amount: investmentTransaction.amount,
       date: investmentTransaction.date,
     };

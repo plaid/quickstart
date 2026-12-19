@@ -18,11 +18,11 @@ import (
 	"github.com/google/uuid"
 	"github.com/joho/godotenv"
 
-	plaid "github.com/plaid/plaid-go/v49"
-	plaidclient "github.com/plaid/plaid-go/v49/client"
-	"github.com/plaid/plaid-go/v49/core"
-	"github.com/plaid/plaid-go/v49/option"
-	"github.com/plaid/plaid-go/v49/transfer"
+	plaid "github.com/plaid/plaid-go/v52"
+	plaidclient "github.com/plaid/plaid-go/v52/client"
+	"github.com/plaid/plaid-go/v52/core"
+	"github.com/plaid/plaid-go/v52/option"
+	"github.com/plaid/plaid-go/v52/transfer"
 )
 
 var (
