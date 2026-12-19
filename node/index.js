@@ -146,7 +146,8 @@ app.post('/api/create_link_token', function (request, response, next) {
           days_requested: 60
         };
         if (PLAID_PRODUCTS.includes(Plaid.Products.CraIncomeInsights)) {
-          // Integrations with a default Income Insights version configured (such as V1) can omit this to keep that version
+          // Integrations with a default Income Insights version configured (such as V1)
+          // can omit this to keep that version.
           configs.cra_options.income_insights = {
             income_insights_version: 'II2'
           };

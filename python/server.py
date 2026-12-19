@@ -194,7 +194,8 @@ def create_link_token():
             'days_requested': 60
         }
         if 'cra_income_insights' in PLAID_PRODUCTS:
-            # Integrations with a default Income Insights version configured (such as V1) can omit this to keep that version
+            # Integrations with a default Income Insights version configured (such as V1)
+            # can omit this to keep that version.
             request['cra_options']['income_insights'] = {
                 'income_insights_version': 'II2'
             }

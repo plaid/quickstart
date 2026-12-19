@@ -733,7 +733,8 @@ func linkTokenCreate(
 		request.ConsumerReportPermissiblePurpose = plaid.ConsumerReportPermissiblePurposeAccountReviewCredit.Ptr()
 		request.CraOptions = &plaid.LinkTokenCreateRequestCraOptions{DaysRequested: 60}
 		if containsProduct(products, plaid.ProductsCraIncomeInsights) {
-			// Integrations with a default Income Insights version configured (such as V1) can omit this to keep that version
+			// Integrations with a default Income Insights version configured (such as V1)
+			// can omit this to keep that version.
 			request.CraOptions.IncomeInsights = &plaid.LinkTokenCreateRequestCraOptionsIncomeInsights{
 				IncomeInsightsVersion: plaid.IncomeInsightsVersionIi2.Ptr(),
 			}

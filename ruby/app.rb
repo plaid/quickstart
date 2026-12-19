@@ -407,7 +407,8 @@ post '/api/create_link_token' do
       days_requested: 60
     }
     if products.include?('cra_income_insights')
-      # Integrations with a default Income Insights version configured (such as V1) can omit this to keep that version
+      # Integrations with a default Income Insights version configured (such as V1)
+      # can omit this to keep that version.
       link_token_create_request[:cra_options][:income_insights] = {
         income_insights_version: 'II2'
       }

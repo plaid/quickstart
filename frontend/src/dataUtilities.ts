@@ -976,8 +976,14 @@ export const transformIncomeInsightsData = (data: CraCheckReportIncomeInsightsGe
   return [
     {
       incomeSourcesCount: report?.income_streams?.length ?? 0,
-      currentAnnualIncome: formatCurrency(metrics?.current?.annual.gross_income, metrics?.iso_currency_code),
-      projectedAnnualIncome: formatCurrency(metrics?.projected?.annual.gross_income, metrics?.iso_currency_code)
+      currentAnnualIncome: formatCurrency(
+        metrics?.current?.annual.gross_income,
+        metrics?.iso_currency_code
+      ),
+      projectedAnnualIncome: formatCurrency(
+        metrics?.projected?.annual.gross_income,
+        metrics?.iso_currency_code
+      ),
     }
   ] as Array<CreditInsightsGetItem>;
 };

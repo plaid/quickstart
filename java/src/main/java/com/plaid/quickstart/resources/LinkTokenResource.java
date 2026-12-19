@@ -97,10 +97,11 @@ public class LinkTokenResource {
         request.user(Optional.empty());
       }
       request.consumerReportPermissiblePurpose(ConsumerReportPermissiblePurpose.ACCOUNT_REVIEW_CREDIT);
-      LinkTokenCreateRequestCraOptions._FinalStage options = LinkTokenCreateRequestCraOptions.builder()
-        .daysRequested(60);
+      LinkTokenCreateRequestCraOptions._FinalStage options =
+        LinkTokenCreateRequestCraOptions.builder().daysRequested(60);
       if (correctedPlaidProducts.contains(Products.CRA_INCOME_INSIGHTS)) {
-        // Integrations with a default Income Insights version configured (such as V1) can omit this to keep that version
+        // Integrations with a default Income Insights version configured (such as V1)
+        // can omit this to keep that version.
         options.incomeInsights(LinkTokenCreateRequestCraOptionsIncomeInsights.builder()
           .incomeInsightsVersion(IncomeInsightsVersion.II2)
           .build());
