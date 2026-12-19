@@ -57,7 +57,9 @@ public class LinkTokenWithPaymentResource {
 
     UserCreateRequest userCreateRequest = UserCreateRequest.builder()
       .clientUserId("quickstart-payment-user")
-      .withUpgradedUser(true) // Only clients on the legacy User APIs need this; omit it otherwise. It's set here so the sample works for every client.
+      // Only clients on the legacy User APIs need this; omit it otherwise.
+      // It's set here so the sample works for every client.
+      .withUpgradedUser(true)
       .identity(identity)
       .build();
 

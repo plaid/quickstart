@@ -758,8 +758,10 @@ func linkTokenCreate(
 
 func createPaymentUserID() (string, error) {
 	userCreateResp, err := client.User.Create(context.Background(), &plaid.UserCreateRequest{
-		ClientUserID:     "quickstart-payment-user",
-		WithUpgradedUser: plaid.Bool(true), // Only clients on the legacy User APIs need this; omit it otherwise. It's set here so the sample works for every client.
+		ClientUserID: "quickstart-payment-user",
+		// Only clients on the legacy User APIs need this; omit it otherwise.
+		// It's set here so the sample works for every client.
+		WithUpgradedUser: plaid.Bool(true),
 		Identity: &plaid.ClientUserIdentity{
 			Name: &plaid.ClientUserIdentityName{
 				GivenName:  "Harry",

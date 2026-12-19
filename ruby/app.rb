@@ -511,7 +511,9 @@ end
 def create_payment_user_id(plaid_client)
   user = plaid_client.user.create(
     client_user_id: 'quickstart-payment-user',
-    with_upgraded_user: true, # Only clients on the legacy User APIs need this; omit it otherwise. It's set here so the sample works for every client.
+    # Only clients on the legacy User APIs need this; omit it otherwise.
+    # It's set here so the sample works for every client.
+    with_upgraded_user: true,
     identity: {
       name: {
         given_name: 'Harry',
