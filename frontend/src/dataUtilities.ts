@@ -1,24 +1,24 @@
-import type {
-  AccountBase,
-  AccountsGetResponse,
-  AssetReport,
-  AuthGetResponse,
-  CraCheckReportBaseReportGetResponse,
-  CraCheckReportIncomeInsightsGetResponse,
-  CraCheckReportPartnerInsightsGetResponse,
-  IdentityGetResponse,
-  InstitutionsGetByIdResponse,
-  InvestmentsHoldingsGetResponse,
-  InvestmentsTransactionsGetResponse,
-  ItemGetResponse,
-  LiabilitiesGetResponse,
-  PaymentInitiationPaymentGetResponse,
-  SignalEvaluateResponse,
-  StatementsListResponse,
-  Transaction,
-  TransferAuthorizationCreateResponse,
-  TransferCreateResponse,
-} from "plaid/dist/api";
+import type { Plaid } from "plaid";
+
+type AccountBase = Plaid.AccountBase;
+type AccountsGetResponse = Plaid.AccountsGetResponse;
+type AssetReport = Plaid.AssetReport;
+type AuthGetResponse = Plaid.AuthGetResponse;
+type CraCheckReportBaseReportGetResponse = Plaid.CraCheckReportBaseReportGetResponse;
+type CraCheckReportIncomeInsightsGetResponse = Plaid.CraCheckReportIncomeInsightsGetResponse;
+type CraCheckReportPartnerInsightsGetResponse = Plaid.CraCheckReportPartnerInsightsGetResponse;
+type IdentityGetResponse = Plaid.IdentityGetResponse;
+type InstitutionsGetByIdResponse = Plaid.InstitutionsGetByIdResponse;
+type InvestmentsHoldingsGetResponse = Plaid.InvestmentsHoldingsGetResponse;
+type InvestmentsTransactionsGetResponse = Plaid.InvestmentsTransactionsGetResponse;
+type ItemGetResponse = Plaid.ItemGetResponse;
+type LiabilitiesGetResponse = Plaid.LiabilitiesGetResponse;
+type PaymentInitiationPaymentGetResponse = Plaid.PaymentInitiationPaymentGetResponse;
+type SignalEvaluateResponse = Plaid.SignalEvaluateResponse;
+type StatementsListResponse = Plaid.StatementsListResponse;
+type Transaction = Plaid.Transaction;
+type TransferAuthorizationCreateResponse = Plaid.TransferAuthorizationCreateResponse;
+type TransferCreateResponse = Plaid.TransferCreateResponse;
 
 const formatCurrency = (
   number: number | null | undefined,
@@ -80,7 +80,7 @@ interface InvestmentsDataItem {
 }
 
 interface InvestmentsTransactionItem {
-  amount: number;
+  amount: number | null;
   date: string;
   name: string;
 }
@@ -598,16 +598,16 @@ export const transformIdentityData = (data: IdentityData) => {
   const final: Array<DataItem> = [];
   const identityData = data.identity![0];
   identityData.owners.forEach((owner) => {
-    const names = owner.names.map((name) => {
+    const names = (owner.names ?? []).map((name) => {
       return name;
     });
-    const emails = owner.emails.map((email) => {
+    const emails = (owner.emails ?? []).map((email) => {
       return email.data;
     });
-    const phones = owner.phone_numbers.map((phone) => {
+    const phones = (owner.phone_numbers ?? []).map((phone) => {
       return phone.data;
     });
-    const addresses = owner.addresses.map((address) => {
+    const addresses = (owner.addresses ?? []).map((address) => {
       const { street, city, region, postal_code } = address.data;
       const cityRegion = [city, region].filter(Boolean).join(", ");
       return [street, cityRegion, postal_code].filter(Boolean).join(" ");
@@ -666,14 +666,17 @@ export const transformInvestmentsData = (data: InvestmentData) => {
     const security = data.holdings.securities!.filter(
       (sec) => sec.security_id === holding.security_id
     )[0];
-    const value = holding.quantity * security.close_price!;
+    const value =
+      holding.quantity == null || security.close_price == null
+        ? null
+        : holding.quantity * security.close_price;
 
     const obj: DataItem = {
       mask: account.mask!,
       name: security.name!,
       quantity: formatCurrency(holding.quantity, ""),
       price: formatCurrency(
-        security.close_price!,
+        security.close_price,
         account.balances.iso_currency_code
       ),
       value: formatCurrency(value, account.balances.iso_currency_code),
@@ -704,7 +707,7 @@ export const transformInvestmentTransactionsData = (
     )[0];
 
     const obj: DataItem = {
-      name: security.name!,
+      name: security?.name ?? investmentTransaction.name ?? "",
       amount: investmentTransaction.amount,
       date: investmentTransaction.date,
     };
@@ -721,7 +724,7 @@ export const transformLiabilitiesData = (data: LiabilitiesDataResponse) => {
   const liabilitiesData = data.liabilities.liabilities;
   //console.log(liabilitiesData)
   //console.log("random")
-  const credit = liabilitiesData.credit!.map((credit) => {
+  const credit = (liabilitiesData.credit ?? []).map((credit) => {
     const account = data.liabilities.accounts.filter(
       (acc) => acc.account_id === credit.account_id
     )[0];
@@ -737,7 +740,7 @@ export const transformLiabilitiesData = (data: LiabilitiesDataResponse) => {
     return obj;
   });
 
-  const mortgages = liabilitiesData.mortgage?.map((mortgage) => {
+  const mortgages = (liabilitiesData.mortgage ?? []).map((mortgage) => {
     const account = data.liabilities.accounts.filter(
       (acc) => acc.account_id === mortgage.account_id
     )[0];
@@ -753,7 +756,7 @@ export const transformLiabilitiesData = (data: LiabilitiesDataResponse) => {
     return obj;
   });
 
-  const student = liabilitiesData.student?.map((student) => {
+  const student = (liabilitiesData.student ?? []).map((student) => {
     const account = data.liabilities.accounts.filter(
       (acc) => acc.account_id === student.account_id
     )[0];
@@ -769,7 +772,7 @@ export const transformLiabilitiesData = (data: LiabilitiesDataResponse) => {
     return obj;
   });
 
-  return credit!.concat(mortgages!).concat(student!);
+  return [...credit, ...mortgages, ...student];
 };
 
 export const transformSignalData = (data: SignalEvaluateResponse) => {
@@ -864,13 +867,9 @@ interface PaymentData {
 }
 
 export const transformPaymentData = (data: PaymentData) => {
-  const statusUpdate =
-    typeof data.payment.last_status_update === "string"
-      ? data.payment.last_status_update.replace("T", " ").replace("Z", "")
-      : new Date(data.payment.last_status_update * 1000) // Java data comes as timestamp
-          .toISOString()
-          .replace("T", " ")
-          .replace("Z", "");
+  const statusUpdate = data.payment.last_status_update
+    .replace("T", " ")
+    .replace("Z", "");
   return [
     {
       paymentId: data.payment.payment_id,

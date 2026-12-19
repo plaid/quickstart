@@ -1,6 +1,7 @@
 package com.plaid.quickstart;
 
 import com.fasterxml.jackson.databind.PropertyNamingStrategies;
+import com.fasterxml.jackson.databind.SerializationFeature;
 import com.plaid.client.PlaidClient;
 import com.plaid.quickstart.resources.AccessTokenResource;
 import com.plaid.quickstart.resources.AccountsResource;
@@ -66,6 +67,7 @@ public class QuickstartApplication extends Application<QuickstartConfiguration> 
   @Override
   public void initialize(final Bootstrap<QuickstartConfiguration> bootstrap) {
     bootstrap.getObjectMapper().setPropertyNamingStrategy(PropertyNamingStrategies.SNAKE_CASE);
+    bootstrap.getObjectMapper().disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
     bootstrap.setConfigurationSourceProvider(
       new SubstitutingSourceProvider(bootstrap.getConfigurationSourceProvider(),
         new EnvironmentVariableSubstitutor(false)

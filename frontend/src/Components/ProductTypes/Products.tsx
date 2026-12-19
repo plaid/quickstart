@@ -124,15 +124,17 @@ const Products = () => {
         brokerage, or investments institution."
         transformData={transformInvestmentTransactionsData}
       />
-      <Endpoint
-        endpoint="liabilities"
-        name="Liabilities"
-        categories={liabilitiesCategories}
-        schema="/liabilities/get"
-        description="Retrieve liabilities and various details about an Item with loan or credit accounts."
-        transformData={transformLiabilitiesData}
-      />
       </>
+      )}
+      {products.includes("liabilities") && (
+        <Endpoint
+          endpoint="liabilities"
+          name="Liabilities"
+          categories={liabilitiesCategories}
+          schema="/liabilities/get"
+          description="Retrieve liabilities and various details about an Item with loan or credit accounts."
+          transformData={transformLiabilitiesData}
+        />
       )}
       {products.includes("transfer") && (
         <>
