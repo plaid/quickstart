@@ -899,10 +899,10 @@ export const transformAssetsData = (data: AssetResponseData) => {
 
 // /cra/report/get returns each requested product in report.products.
 const findCraProduct = <P extends CraReportGetResponseProduct["product"]>(
-  report: CraReportGetReport,
+  report: CraReportGetReport | undefined,
   product: P
 ) =>
-  report.products.find(
+  report?.products?.find(
     (p): p is Extract<CraReportGetResponseProduct, { product: P }> => p.product === product
   );
 
