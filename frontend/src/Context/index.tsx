@@ -8,7 +8,6 @@ interface QuickstartState {
   isCraProductsExclusively: boolean;
   linkToken: string | null;
   accessToken: string | null;
-  userToken: string | null;
   userId: string | null;
   itemId: string | null;
   isError: boolean;
@@ -35,7 +34,6 @@ const initialState: QuickstartState = {
   isCraProductsExclusively: false,
   isUserTokenFlow: false,
   linkToken: "", // Don't set to null or error message will show up briefly when site loads
-  userToken: null,
   userId: null,
   accessToken: null,
   itemId: null,

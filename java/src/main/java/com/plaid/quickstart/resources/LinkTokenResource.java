@@ -3,10 +3,10 @@ package com.plaid.quickstart.resources;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.plaid.client.types.ConsumerReportPermissiblePurpose;
 import com.plaid.client.types.CountryCode;
-import com.plaid.client.types.IncomeInsightsVersion;
+import com.plaid.client.types.CraReportDecisionStage;
 import com.plaid.client.resources.link.requests.LinkTokenCreateRequest;
-import com.plaid.client.types.LinkTokenCreateRequestCraOptions;
-import com.plaid.client.types.LinkTokenCreateRequestCraOptionsIncomeInsights;
+import com.plaid.client.types.LinkTokenCreateRequestCraReportParameter;
+import com.plaid.client.types.LinkTokenCreateRequestCraReportParameterScope;
 import com.plaid.client.types.LinkTokenCreateRequestStatements;
 import com.plaid.client.types.LinkTokenCreateRequestUser;
 import com.plaid.client.types.LinkTokenCreateResponse;
@@ -86,31 +86,26 @@ public class LinkTokenResource {
       request.statements(statementsConfig);
     }
 
-    if (plaidProducts.stream().anyMatch(product -> product.startsWith("cra_"))) {
-      // Use user_token if available, otherwise use user_id
-      if (QuickstartApplication.userToken != null) {
-        request.userToken(QuickstartApplication.userToken);
-        // Keep user object when using user_token
-      } else if (QuickstartApplication.userId != null) {
-        request.userId(QuickstartApplication.userId);
-        // Remove user object when using user_id
-        request.user(Optional.empty());
-      }
-      request.consumerReportPermissiblePurpose(ConsumerReportPermissiblePurpose.ACCOUNT_REVIEW_CREDIT);
-      LinkTokenCreateRequestCraOptions._FinalStage options =
-        LinkTokenCreateRequestCraOptions.builder().daysRequested(60);
-      if (correctedPlaidProducts.contains(Products.CRA_INCOME_INSIGHTS)) {
-        // income_insights_version is only needed by clients with no default
-        // Income Insights version. It's set here so the sample works for every client.
-        options.incomeInsights(LinkTokenCreateRequestCraOptionsIncomeInsights.builder()
-          .incomeInsightsVersion(IncomeInsightsVersion.II2)
-          .build());
-      }
-      request.craOptions(options.build());
+    boolean isCra = plaidProducts.stream().anyMatch(product -> product.startsWith("cra_"));
+    if (isCra) {
+      request.userId(QuickstartApplication.userId);
+      request.user(Optional.empty());
+      request.consumerReportPermissiblePurpose(ConsumerReportPermissiblePurpose.EXTENSION_OF_CREDIT);
+      // Plaid Check generates this report when the user finishes Link.
+      request.craReportParameter(LinkTokenCreateRequestCraReportParameter.builder()
+        .scope(LinkTokenCreateRequestCraReportParameterScope.CLIENT_USER)
+        .decisionStage(CraReportDecisionStage.DECISIONING)
+        .daysRequested(CraResource.CRA_DAYS_REQUESTED)
+        .products(CraResource.craReportProducts(correctedPlaidProducts))
+        .build());
     }
 
     LinkTokenCreateResponse responseBody = PlaidApiHelper.callPlaid(
       () -> plaidClient.link().createToken(request.build()));
+    if (isCra) {
+      QuickstartApplication.craLinkToken = responseBody.getLinkToken();
+      QuickstartApplication.craReportId = null;
+    }
     return new LinkToken(responseBody.getLinkToken());
   }
 }

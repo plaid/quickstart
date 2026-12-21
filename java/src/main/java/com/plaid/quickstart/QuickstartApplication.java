@@ -39,8 +39,12 @@ public class QuickstartApplication extends Application<QuickstartConfiguration> 
   // We store the accessToken in memory - in production, store it in a secure
   // persistent data store.
   public static String accessToken;
-  public static String userToken;
   public static String userId;
+  // The Plaid Check link_token and report_id, and whether a legacy report has
+  // been requested for PDFs. See CraResource.
+  public static String craLinkToken;
+  public static String craReportId;
+  public static boolean craLegacyReportRequested;
   public static String itemId;
   // The paymentId is only relevant for the UK Payment Initiation product.
   // We store the paymentId in memory - in production, store it in a secure
@@ -91,6 +95,9 @@ public class QuickstartApplication extends Application<QuickstartConfiguration> 
         throw new IllegalArgumentException("Error: unknown PLAID_ENV \"" + configuration.getPlaidEnv() + "\"");
     }
     List<String> plaidProducts = Arrays.asList(configuration.getPlaidProducts().split(","));
+    if (plaidProducts.contains("cra_partner_insights")) {
+      throw new IllegalArgumentException("Error: cra_partner_insights was replaced by cra_prism. Update PLAID_PRODUCTS in .env.");
+    }
     List<String> countryCodes = Arrays.asList(configuration.getPlaidCountryCodes().split(","));
     String plaidClientId = System.getenv("PLAID_CLIENT_ID");
     String plaidSecret = System.getenv("PLAID_SECRET");
@@ -130,7 +137,7 @@ public class QuickstartApplication extends Application<QuickstartConfiguration> 
     environment.jersey().register(new TransferAuthorizeResource(plaidClient));
     environment.jersey().register(new TransferCreateResource(plaidClient));
     environment.jersey().register(new UserTokenResource(plaidClient, plaidProducts));
-    environment.jersey().register(new CraResource(plaidClient));
+    environment.jersey().register(new CraResource(plaidClient, plaidProducts));
   }
 
   protected PlaidClient client() {

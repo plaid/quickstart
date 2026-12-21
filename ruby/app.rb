@@ -35,11 +35,17 @@ client = Plaid::PlaidApi.new(
   version: '2020-09-14'
 )
 products = ENV['PLAID_PRODUCTS'].split(',')
-# We store the access_token, user_token, and user_id in memory - in production, store it in a secure
+raise 'cra_partner_insights was replaced by cra_prism. Update PLAID_PRODUCTS in .env.' if products.include?('cra_partner_insights')
+# We store the access_token and user_id in memory - in production, store it in a secure
 # persistent data store.
 access_token = nil
-user_token = nil
 user_id = nil
+# The Plaid Check link_token and report_id, and whether a legacy report has
+# been requested for PDFs. See get_cra_report_id and get_cra_pdf below.
+cra_link_token = nil
+cra_report_id = nil
+# A constant hash rather than a local, so the PDF helper below can read it.
+CRA_LEGACY_REPORT = { requested: false }
 # The payment_id is only relevant for the UK Payment Initiation product.
 # We store the payment_token in memory - in production, store it in a secure
 # persistent data store.
@@ -414,29 +420,23 @@ post '/api/create_link_token' do
     link_token_create_request[:statements] = statements
   end
   if products.any? { |product| product.start_with?("cra_") }
-    link_token_create_request[:cra_options] = {
-      days_requested: 60
+    link_token_create_request[:user_id] = user_id
+    link_token_create_request[:user] = nil
+    link_token_create_request[:consumer_report_permissible_purpose] = CRA_REPORT_SETTINGS[:consumer_report_permissible_purpose]
+    # Plaid Check generates this report when the user finishes Link.
+    link_token_create_request[:cra_report_parameter] = {
+      scope: CRA_REPORT_SETTINGS[:scope],
+      decision_stage: CRA_REPORT_SETTINGS[:decision_stage],
+      days_requested: CRA_DAYS_REQUESTED,
+      products: products.filter_map { |product| CRA_PRODUCTS[product] }
     }
-    if products.include?('cra_income_insights')
-      # income_insights_version is only needed by clients with no default
-      # Income Insights version. It's set here so the sample works for every client.
-      link_token_create_request[:cra_options][:income_insights] = {
-        income_insights_version: 'II2'
-      }
-    end
-    # Use user_token if available, otherwise use user_id
-    if user_token
-      link_token_create_request[:user_token] = user_token
-      # Keep user object when using user_token
-    elsif user_id
-      link_token_create_request[:user_id] = user_id
-      # Remove user object when using user_id
-      link_token_create_request[:user] = nil
-    end
-    link_token_create_request[:consumer_report_permissible_purpose] = Plaid::Types::ConsumerReportPermissiblePurpose::ACCOUNT_REVIEW_CREDIT
   end
   link_response = client.link.create_token(**link_token_create_request)
   pretty_print_response(link_response.to_h)
+  if link_token_create_request[:cra_report_parameter]
+    cra_link_token = link_response.link_token
+    cra_report_id = nil
+  end
   content_type :json
   { link_token: link_response.link_token }.to_json
 end
@@ -448,11 +448,14 @@ post '/api/create_user_token' do
 
   request_data = {
     # Typically this will be a user ID number from your application.
-    client_user_id: client_user_id
+    client_user_id: client_user_id,
+    # with_upgraded_user is only needed by clients on the legacy User APIs.
+    # It's set here so the sample works for every client, and the
+    # /cra/report/* endpoints accept only the user_id it returns.
+    with_upgraded_user: true
   }
 
   if products.any? { |product| product.start_with?("cra_") }
-    # Try with Identity field first (new-style)
     request_data[:identity] = {
       name: {
         given_name: 'Harry',
@@ -478,43 +481,11 @@ post '/api/create_user_token' do
     }
   end
 
-  begin
-    user = client.user.create(**request_data)
-    # Store both user_token and user_id
-    user_token = user.user_token if user.user_token
-    user_id = user.user_id if user.user_id
-    content_type :json
-    user.to_h.to_json
-  rescue Plaid::Errors::ApiError => e
-    if e.body&.error_code == 'INVALID_FIELD' &&
-       products.any? { |product| product.start_with?("cra_") }
-      retry_request_data = {
-        client_user_id: client_user_id,
-        consumer_report_user_identity: {
-          first_name: 'Harry',
-          last_name: 'Potter',
-          date_of_birth: '1980-07-31',
-          phone_numbers: ['+16174567890'],
-          emails: ['harrypotter@example.com'],
-          primary_address: {
-            city: 'New York',
-            region: 'NY',
-            street: '4 Privet Drive',
-            postal_code: '11111',
-            country: 'US'
-          }
-        }
-      }
-      user = client.user.create(**retry_request_data)
-      # Store both user_token and user_id
-      user_token = user.user_token if user.user_token
-      user_id = user.user_id if user.user_id
-      content_type :json
-      user.to_h.to_json
-    else
-      raise e
-    end
-  end
+  user = client.user.create(**request_data)
+  user_id = user.user_id
+  CRA_LEGACY_REPORT[:requested] = false
+  content_type :json
+  user.to_h.to_json
 end
 
 def nil_if_empty_envvar(field)
@@ -619,109 +590,136 @@ post '/api/create_link_token_for_payment' do
   { link_token: link_response.link_token }.to_hash.to_json
 end
 
-# Retrieve CRA Base Report and PDF
-# Base report: https://plaid.com/docs/api/products/check-legacy/#cracheck_reportbase_reportget
-# PDF: https://plaid.com/docs/api/products/check-legacy/#cracheck_reportpdfget
+# Report settings shared by /link/token/create and /cra/report/get.
+# /cra/report/get rejects a request whose scope, decision stage, or permissible
+# purpose doesn't match the report it's reading.
+CRA_REPORT_SETTINGS = {
+  scope: 'CLIENT_USER',
+  decision_stage: 'DECISIONING',
+  consumer_report_permissible_purpose: 'EXTENSION_OF_CREDIT'
+}.freeze
+CRA_DAYS_REQUESTED = 180
+
+# The version of each Plaid Check product this Quickstart supports.
+CRA_PRODUCTS = {
+  'cra_base_report' => { product: 'cra_base_report', version: 'V1' },
+  'cra_income_insights' => { product: 'cra_income_insights', version: 'V2' },
+  # Prism has no default, so options name the Prism scores to generate.
+  'cra_prism' => { product: 'cra_prism', version: 'V1', options: { cashscore: '4.1', detect: '4.1' } }
+}.freeze
+
+# Without webhooks, /link/token/get returns the report_id of the report
+# Plaid Check generated after Link. In production, use the report_id from the
+# CRA_REPORT_READY webhook instead.
+def get_cra_report_id(plaid_client, link_token)
+  20.times do
+    link_token_get_response = plaid_client.link.get_token(link_token: link_token)
+    report_id = (link_token_get_response.link_sessions || [])
+                .map { |session| session.results&.cra_report_results&.report_id }
+                .compact.first
+    return report_id if report_id
+
+    sleep(1)
+  end
+  raise 'No report_id yet. Finish Link first.'
+end
+
+# Retrieve one product from the report.
+# https://plaid.com/docs/api/products/check/#crareportget
+def get_cra_report(plaid_client, user_id, report_id, product)
+  poll_with_retries do
+    plaid_client.cra_report.get(
+      user_id: user_id,
+      report_id: report_id,
+      **CRA_REPORT_SETTINGS,
+      # Omit options here: the options used to generate the report already apply.
+      products: [{ product: product, version: CRA_PRODUCTS[product][:version] }]
+    )
+  end
+end
+
+# /cra/report/* doesn't return PDFs yet, and the legacy /cra/check_report/pdf/get
+# reads only reports generated by the legacy /cra/check_report/create. So the
+# first PDF request generates a legacy report from the same Items. It's a
+# separate snapshot, so it can include data newer than the report on screen.
+# https://plaid.com/docs/api/products/check-legacy/#cracheck_reportpdfget
+def create_cra_legacy_report(plaid_client, user_id, products)
+  legacy_report_request = {
+    user_id: user_id,
+    # Required here. This Quickstart polls instead, so the placeholder uses
+    # the reserved .invalid domain and is never delivered.
+    webhook: 'https://webhook.invalid/receive_webhook',
+    days_requested: CRA_DAYS_REQUESTED,
+    consumer_report_permissible_purpose: CRA_REPORT_SETTINGS[:consumer_report_permissible_purpose],
+    products: ['cra_base_report']
+  }
+  if products.include?('cra_income_insights')
+    legacy_report_request[:products] << 'cra_income_insights'
+    legacy_report_request[:income_insights] = { income_insights_version: 'II2' }
+  end
+  plaid_client.check_report.create(**legacy_report_request)
+end
+
+def get_cra_pdf(plaid_client, user_id, add_ons = nil)
+  pdf_params = { user_id: user_id }
+  pdf_params[:add_ons] = add_ons if add_ons
+  pdf_response = poll_with_retries(2000, 30) { plaid_client.check_report.get_pdf(**pdf_params) }
+  Base64.encode64(pdf_response)
+end
+
+# The PDF is a bonus, so a failed PDF step shouldn't discard a report that
+# /cra/report/get already returned. Log the error and return no PDF instead.
+def get_cra_pdf_or_nil(plaid_client, user_id, products, add_ons = nil)
+  unless CRA_LEGACY_REPORT[:requested]
+    # Set before the call so a second request doesn't create another report while this one is in flight.
+    CRA_LEGACY_REPORT[:requested] = true
+    begin
+      create_cra_legacy_report(plaid_client, user_id, products)
+    rescue StandardError
+      CRA_LEGACY_REPORT[:requested] = false
+      raise
+    end
+  end
+  get_cra_pdf(plaid_client, user_id, add_ons)
+rescue StandardError => e
+  puts "Unable to get the CRA PDF: #{e.respond_to?(:body) ? e.body.to_h : e.message}"
+  nil
+end
+
+# Retrieve the CRA Base Report and a PDF of it
 get '/api/cra/get_base_report' do
-  get_response = get_cra_base_report_with_retries(client, user_token, user_id)
+  cra_report_id ||= get_cra_report_id(client, cra_link_token)
+  get_response = get_cra_report(client, user_id, cra_report_id, 'cra_base_report')
   pretty_print_response(get_response.to_h)
-
-  # Use user_token if available, otherwise use user_id
-  pdf_params = {}
-  if user_token
-    pdf_params[:user_token] = user_token
-  elsif user_id
-    pdf_params[:user_id] = user_id
-  end
-  pdf_response = client.check_report.get_pdf(
-    **pdf_params
-  )
 
   content_type :json
   {
     report: get_response.report.to_h,
-    pdf: Base64.encode64(pdf_response)
+    pdf: get_cra_pdf_or_nil(client, user_id, products)
   }.to_json
 end
 
-def get_cra_base_report_with_retries(plaid_client, user_token, user_id)
-  poll_with_retries do
-    # Use user_token if available, otherwise use user_id
-    params = {}
-    if user_token
-      params[:user_token] = user_token
-    elsif user_id
-      params[:user_id] = user_id
-    end
-    plaid_client.check_report.get_base_report(
-      **params
-    )
-  end
-end
-
-# Retrieve CRA Income Insights and PDF with Insights
-# Income insights: https://plaid.com/docs/api/products/check-legacy/#cracheck_reportincome_insightsget
-# PDF w/ income insights: https://plaid.com/docs/api/products/check-legacy/#cracheck_reportpdfget
+# Retrieve CRA Income Insights and a PDF of the report with Income Insights
 get '/api/cra/get_income_insights' do
-  get_response = get_income_insights_with_retries(client, user_token, user_id)
+  cra_report_id ||= get_cra_report_id(client, cra_link_token)
+  get_response = get_cra_report(client, user_id, cra_report_id, 'cra_income_insights')
   pretty_print_response(get_response.to_h)
-
-  # Use user_token if available, otherwise use user_id
-  pdf_params = { add_ons: [Plaid::Types::CraPdfAddOns::CRA_INCOME_INSIGHTS] }
-  if user_token
-    pdf_params[:user_token] = user_token
-  elsif user_id
-    pdf_params[:user_id] = user_id
-  end
-  pdf_response = client.check_report.get_pdf(
-    **pdf_params
-  )
 
   content_type :json
   {
     report: get_response.report.to_h,
-    pdf: Base64.encode64(pdf_response)
+    pdf: get_cra_pdf_or_nil(client, user_id, products, [Plaid::Types::CraPdfAddOns::CRA_INCOME_INSIGHTS])
   }.to_json
-end
-
-def get_income_insights_with_retries(plaid_client, user_token, user_id)
-  poll_with_retries do
-    # Use user_token if available, otherwise use user_id
-    params = {}
-    if user_token
-      params[:user_token] = user_token
-    elsif user_id
-      params[:user_id] = user_id
-    end
-    plaid_client.check_report.get_income_insights(
-      **params
-    )
-  end
 end
 
 # Retrieve CRA Partner Insights
-# https://plaid.com/docs/api/products/check-legacy/#cracheck_reportpartner_insightsget
 get '/api/cra/get_partner_insights' do
-  response = get_check_partner_insights_with_retries(client, user_token, user_id)
+  cra_report_id ||= get_cra_report_id(client, cra_link_token)
+  response = get_cra_report(client, user_id, cra_report_id, 'cra_prism')
   pretty_print_response(response.to_h)
 
   content_type :json
   response.to_h.to_json
-end
-
-def get_check_partner_insights_with_retries(plaid_client, user_token, user_id)
-  poll_with_retries do
-    # Use user_token if available, otherwise use user_id
-    params = {}
-    if user_token
-      params[:user_token] = user_token
-    elsif user_id
-      params[:user_id] = user_id
-    end
-    plaid_client.check_report.get_partner_insights(
-      **params
-    )
-  end
 end
 
 # Since this quickstart does not support webhooks, this function can be used to poll
@@ -734,7 +732,7 @@ def poll_with_retries(ms = 1000, retries_left = 20)
     yield
   rescue Plaid::Errors::ApiError => e
     error_code = e.body&.error_code
-    is_retryable = error_code == 'PRODUCT_NOT_READY' || e.code >= 500
+    is_retryable = %w[PRODUCT_NOT_READY REPORT_NOT_READY CONSUMER_REPORT_NOT_FOUND].include?(error_code) || e.code >= 500
     raise e unless is_retryable
 
     if retries_left > 0
@@ -770,6 +768,8 @@ error Plaid::Errors::ApiError do |e|
 end
 
 error do
+  error_message = env['sinatra.error']&.message || 'An unexpected error occurred'
+  puts error_message
   status 500
   content_type :json
   {
@@ -777,7 +777,7 @@ error do
       status_code: 500,
       error_type: 'API_ERROR',
       error_code: 'INTERNAL_SERVER_ERROR',
-      error_message: 'An unexpected error occurred'
+      error_message: error_message
     }
   }.to_json
 end
