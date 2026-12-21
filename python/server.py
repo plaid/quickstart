@@ -3,6 +3,7 @@ import base64
 import os
 import datetime as dt
 import json
+import threading
 import time
 from datetime import date, timedelta
 import uuid
@@ -81,6 +82,9 @@ user_id = None
 cra_link_token = None
 cra_report_id = None
 cra_legacy_report_requested = False
+# Held while creating the legacy report, so two quick clicks don't create (and
+# bill) two of them.
+cra_legacy_report_lock = threading.Lock()
 
 item_id = None
 
@@ -645,21 +649,22 @@ def get_cra_report(product):
 # https://plaid.com/docs/api/products/check-legacy/#cracheck_reportpdfget
 def get_cra_pdf(add_ons=None):
     global cra_legacy_report_requested
-    if not cra_legacy_report_requested:
-        legacy_report_request: dict[str, Any] = dict(
-            user_id=user_id,
-            # Required here. This Quickstart polls instead, so the placeholder uses
-            # the reserved .invalid domain and is never delivered.
-            webhook='https://webhook.invalid/receive_webhook',
-            days_requested=CRA_DAYS_REQUESTED,
-            consumer_report_permissible_purpose=CRA_REPORT_SETTINGS['consumer_report_permissible_purpose'],
-            products=['cra_base_report'],
-        )
-        if 'cra_income_insights' in PLAID_PRODUCTS:
-            legacy_report_request['products'].append('cra_income_insights')
-            legacy_report_request['income_insights'] = {'income_insights_version': 'II2'}
-        client.check_report.create(**legacy_report_request)
-        cra_legacy_report_requested = True
+    with cra_legacy_report_lock:
+        if not cra_legacy_report_requested:
+            legacy_report_request: dict[str, Any] = dict(
+                user_id=user_id,
+                # Required here. This Quickstart polls instead, so the placeholder uses
+                # the reserved .invalid domain and is never delivered.
+                webhook='https://webhook.invalid/receive_webhook',
+                days_requested=CRA_DAYS_REQUESTED,
+                consumer_report_permissible_purpose=CRA_REPORT_SETTINGS['consumer_report_permissible_purpose'],
+                products=['cra_base_report'],
+            )
+            if 'cra_income_insights' in PLAID_PRODUCTS:
+                legacy_report_request['products'].append('cra_income_insights')
+                legacy_report_request['income_insights'] = {'income_insights_version': 'II2'}
+            client.check_report.create(**legacy_report_request)
+            cra_legacy_report_requested = True
 
     pdf_request: dict[str, Any] = dict(user_id=user_id)
     if add_ons:

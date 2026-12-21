@@ -7,6 +7,7 @@ require 'date'
 require 'json'
 require 'plaid'
 require 'securerandom'
+require 'set'
 require 'sinatra'
 
 set :port, ENV['APP_PORT'] || 8000
@@ -39,11 +40,9 @@ products = ENV['PLAID_PRODUCTS'].split(',')
 # persistent data store.
 access_token = nil
 user_id = nil
-# The Plaid Check link_token and report_id, and whether a legacy report has
-# been requested for PDFs. See get_cra_report_id and get_cra_pdf below.
+# The Plaid Check link_token and report_id. See get_cra_report_id below.
 cra_link_token = nil
 cra_report_id = nil
-cra_legacy_report_requested = false
 # The payment_id is only relevant for the UK Payment Initiation product.
 # We store the payment_token in memory - in production, store it in a secure
 # persistent data store.
@@ -479,7 +478,6 @@ post '/api/create_user_token' do
 
   user = client.user.create(**request_data)
   user_id = user.user_id
-  cra_legacy_report_requested = false
   content_type :json
   user.to_h.to_json
 end
@@ -656,7 +654,19 @@ def create_cra_legacy_report(plaid_client, user_id, products)
   plaid_client.check_report.create(**legacy_report_request)
 end
 
-def get_cra_pdf(plaid_client, user_id, add_ons = nil)
+# The users with a legacy report for PDFs. The lock keeps two quick clicks
+# from creating (and billing) two of them.
+CRA_LEGACY_REPORT_USER_IDS = Set.new
+CRA_LEGACY_REPORT_LOCK = Mutex.new
+
+def get_cra_pdf(plaid_client, user_id, products, add_ons = nil)
+  CRA_LEGACY_REPORT_LOCK.synchronize do
+    unless CRA_LEGACY_REPORT_USER_IDS.include?(user_id)
+      create_cra_legacy_report(plaid_client, user_id, products)
+      CRA_LEGACY_REPORT_USER_IDS << user_id
+    end
+  end
+
   pdf_params = { user_id: user_id }
   pdf_params[:add_ons] = add_ons if add_ons
   pdf_response = poll_with_retries(2000, 30) { plaid_client.check_report.get_pdf(**pdf_params) }
@@ -665,8 +675,8 @@ end
 
 # The PDF is a bonus, so a failed PDF step shouldn't discard a report that
 # /cra/report/get already returned. Log the error and return no PDF instead.
-def get_cra_pdf_or_nil(plaid_client, user_id, add_ons = nil)
-  get_cra_pdf(plaid_client, user_id, add_ons)
+def get_cra_pdf_or_nil(plaid_client, user_id, products, add_ons = nil)
+  get_cra_pdf(plaid_client, user_id, products, add_ons)
 rescue StandardError => e
   puts "Unable to get the CRA PDF: #{e.respond_to?(:body) ? e.body : e.message}"
   nil
@@ -678,15 +688,10 @@ get '/api/cra/get_base_report' do
   get_response = get_cra_report(client, user_id, cra_report_id, 'cra_base_report')
   pretty_print_response(get_response.to_h)
 
-  unless cra_legacy_report_requested
-    create_cra_legacy_report(client, user_id, products)
-    cra_legacy_report_requested = true
-  end
-
   content_type :json
   {
     report: get_response.report.to_h,
-    pdf: get_cra_pdf_or_nil(client, user_id)
+    pdf: get_cra_pdf_or_nil(client, user_id, products)
   }.to_json
 end
 
@@ -696,15 +701,10 @@ get '/api/cra/get_income_insights' do
   get_response = get_cra_report(client, user_id, cra_report_id, 'cra_income_insights')
   pretty_print_response(get_response.to_h)
 
-  unless cra_legacy_report_requested
-    create_cra_legacy_report(client, user_id, products)
-    cra_legacy_report_requested = true
-  end
-
   content_type :json
   {
     report: get_response.report.to_h,
-    pdf: get_cra_pdf_or_nil(client, user_id, [Plaid::Types::CraPdfAddOns::CRA_INCOME_INSIGHTS])
+    pdf: get_cra_pdf_or_nil(client, user_id, products, [Plaid::Types::CraPdfAddOns::CRA_INCOME_INSIGHTS])
   }.to_json
 end
 

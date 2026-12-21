@@ -103,8 +103,10 @@ public class LinkTokenResource {
     LinkTokenCreateResponse responseBody = PlaidApiHelper.callPlaid(
       () -> plaidClient.link().createToken(request.build()));
     if (isCra) {
-      QuickstartApplication.craLinkToken = responseBody.getLinkToken();
-      QuickstartApplication.craReportId = null;
+      synchronized (QuickstartApplication.craLock) {
+        QuickstartApplication.craLinkToken = responseBody.getLinkToken();
+        QuickstartApplication.craReportId = null;
+      }
     }
     return new LinkToken(responseBody.getLinkToken());
   }

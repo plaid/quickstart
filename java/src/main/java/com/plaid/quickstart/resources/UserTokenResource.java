@@ -85,7 +85,9 @@ public class UserTokenResource {
     UserCreateResponse responseBody = PlaidApiHelper.callPlaid(
       () -> plaidClient.user().create(userCreateRequest.build()));
     QuickstartApplication.userId = responseBody.getUserId();
-    QuickstartApplication.craLegacyReportRequested = false;
+    synchronized (QuickstartApplication.craLock) {
+      QuickstartApplication.craLegacyReportRequested = false;
+    }
 
     return responseBody;
   }

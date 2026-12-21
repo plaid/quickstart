@@ -41,7 +41,9 @@ public class QuickstartApplication extends Application<QuickstartConfiguration> 
   public static String accessToken;
   public static String userId;
   // The Plaid Check link_token and report_id, and whether a legacy report has
-  // been requested for PDFs. See CraResource.
+  // been requested for PDFs. See CraResource. Jersey serves requests on
+  // multiple threads, so hold craLock while reading or writing these.
+  public static final Object craLock = new Object();
   public static String craLinkToken;
   public static String craReportId;
   public static boolean craLegacyReportRequested;
