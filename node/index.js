@@ -35,7 +35,7 @@ const PLAID_COUNTRY_CODES = (process.env.PLAID_COUNTRY_CODES || 'US').split(
 // The OAuth redirect flow requires an endpoint on the developer's website
 // that the bank website should redirect to. You will need to configure
 // this redirect URI for your client ID through the Plaid developer dashboard
-// at https://dashboard.plaid.com/team/api.
+// at https://dashboard.plaid.com/developers/api.
 const PLAID_REDIRECT_URI = process.env.PLAID_REDIRECT_URI || '';
 
 // Parameter used for OAuth in Android. This should be the package name of your app,
@@ -64,7 +64,7 @@ let AUTHORIZATION_ID = null;
 let TRANSFER_ID = null;
 
 // Initialize the Plaid client
-// Find your API keys in the Dashboard (https://dashboard.plaid.com/account/keys)
+// Find your API keys in the Dashboard (https://dashboard.plaid.com/developers/keys)
 
 const PLAID_ENVIRONMENTS = {
   sandbox: PlaidEnvironment.Sandbox,
@@ -763,8 +763,8 @@ app.get('/api/signal_evaluate', function (request, response, next) {
 });
 
 // Retrieve CRA Base Report and PDF
-// Base report: https://plaid.com/docs/check/api/#cracheck_reportbase_reportget
-// PDF: https://plaid.com/docs/check/api/#cracheck_reportpdfget
+// Base report: https://plaid.com/docs/api/products/check-legacy/#cracheck_reportbase_reportget
+// PDF: https://plaid.com/docs/api/products/check-legacy/#cracheck_reportpdfget
 app.get('/api/cra/get_base_report', function (request, response, next) {
   Promise.resolve()
     .then(async function () {
@@ -805,8 +805,8 @@ const getCraBaseReportWithRetries = (
 };
 
 // Retrieve CRA Income Insights and PDF with Insights
-// Income insights: https://plaid.com/docs/check/api/#cracheck_reportincome_insightsget
-// PDF w/ income insights: https://plaid.com/docs/check/api/#cracheck_reportpdfget
+// Income insights: https://plaid.com/docs/api/products/check-legacy/#cracheck_reportincome_insightsget
+// PDF w/ income insights: https://plaid.com/docs/api/products/check-legacy/#cracheck_reportpdfget
 app.get('/api/cra/get_income_insights', async (req, res, next) => {
   Promise.resolve()
     .then(async function () {
@@ -846,7 +846,7 @@ const getCheckInsightsWithRetries = (
 );
 
 // Retrieve CRA Partner Insights
-// https://plaid.com/docs/check/api/#cracheck_reportpartner_insightsget
+// https://plaid.com/docs/api/products/check-legacy/#cracheck_reportpartner_insightsget
 app.get('/api/cra/get_partner_insights', async (req, res, next) => {
   Promise.resolve()
     .then(async function () {

@@ -105,7 +105,7 @@ func main() {
 	r.POST("/api/info", info)
 
 	// For OAuth flows, the process looks as follows.
-	// 1. Create a link token with the redirectURI (as white listed at https://dashboard.plaid.com/team/api).
+	// 1. Create a link token with the redirectURI (as white listed at https://dashboard.plaid.com/developers/api).
 	// 2. Once the flow succeeds, Plaid Link will redirect to redirectURI with
 	// additional parameters (as required by OAuth standards and Plaid).
 	// 3. Re-initialize with the link token (from step 1) and the full received redirect URI
@@ -996,8 +996,8 @@ func craUserRef() (token *string, id *string) {
 }
 
 // Retrieve CRA Base Report and PDF
-// Base report: https://plaid.com/docs/check/api/#cracheck_reportbase_reportget
-// PDF: https://plaid.com/docs/check/api/#cracheck_reportpdfget
+// Base report: https://plaid.com/docs/api/products/check-legacy/#cracheck_reportbase_reportget
+// PDF: https://plaid.com/docs/api/products/check-legacy/#cracheck_reportpdfget
 func getCraBaseReportHandler(c *gin.Context) {
 	ctx := context.Background()
 	getResponse, err := getCraBaseReportWithRetries(ctx)
@@ -1036,8 +1036,8 @@ func getCraBaseReportWithRetries(ctx context.Context) (*plaid.CraCheckReportBase
 }
 
 // Retrieve CRA Income Insights and PDF with Insights
-// Income insights: https://plaid.com/docs/check/api/#cracheck_reportincome_insightsget
-// PDF w/ income insights: https://plaid.com/docs/check/api/#cracheck_reportpdfget
+// Income insights: https://plaid.com/docs/api/products/check-legacy/#cracheck_reportincome_insightsget
+// PDF w/ income insights: https://plaid.com/docs/api/products/check-legacy/#cracheck_reportpdfget
 func getCraIncomeInsightsHandler(c *gin.Context) {
 	ctx := context.Background()
 	getResponse, err := getCraIncomeInsightsWithRetries(ctx)
@@ -1080,7 +1080,7 @@ func getCraIncomeInsightsWithRetries(ctx context.Context) (*plaid.CraCheckReport
 }
 
 // Retrieve CRA Partner Insights
-// https://plaid.com/docs/check/api/#cracheck_reportpartner_insightsget
+// https://plaid.com/docs/api/products/check-legacy/#cracheck_reportpartner_insightsget
 func getCraPartnerInsightsHandler(c *gin.Context) {
 	ctx := context.Background()
 	getResponse, err := getCraPartnerInsightsWithRetries(ctx)
