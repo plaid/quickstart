@@ -120,7 +120,7 @@ public class CraResource {
     return QuickstartApplication.craReportId;
   }
 
-  // Retrieve one product from the report. You're billed for each product you retrieve.
+  // Retrieve one product from the report.
   // https://plaid.com/docs/api/products/check/#crareportget
   private CraReportGetResponse getCraReport(CraReportGetRequestProduct product) throws IOException {
     String reportId = getCraReportId();

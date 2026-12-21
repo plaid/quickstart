@@ -760,7 +760,7 @@ const getCraReportId = async () => {
   return CRA_REPORT_ID;
 };
 
-// Retrieve one product from the report. You're billed for each product you retrieve.
+// Retrieve one product from the report.
 // https://plaid.com/docs/api/products/check/#crareportget
 const getCraReport = async (product) => {
   const reportId = await getCraReportId();

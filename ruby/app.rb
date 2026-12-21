@@ -622,7 +622,7 @@ def get_cra_report_id(plaid_client, link_token)
   raise 'No report_id yet. Finish Link first.'
 end
 
-# Retrieve one product from the report. You're billed for each product you retrieve.
+# Retrieve one product from the report.
 # https://plaid.com/docs/api/products/check/#crareportget
 def get_cra_report(plaid_client, user_id, report_id, product)
   poll_with_retries do

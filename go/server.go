@@ -1016,7 +1016,7 @@ func getCraReportID(ctx context.Context) (string, error) {
 	return craReportID, nil
 }
 
-// Retrieve one product from the report. You're billed for each product you retrieve.
+// Retrieve one product from the report.
 // https://plaid.com/docs/api/products/check/#crareportget
 func getCraReport(ctx context.Context, product plaid.Products) (*plaid.CraReportGetResponse, error) {
 	reportID, err := getCraReportID(ctx)

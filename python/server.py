@@ -627,7 +627,7 @@ def get_cra_report_id():
         raise Exception('No report_id yet. Finish Link first.')
     return cra_report_id
 
-# Retrieve one product from the report. You're billed for each product you retrieve.
+# Retrieve one product from the report.
 # https://plaid.com/docs/api/products/check/#crareportget
 def get_cra_report(product):
     if not user_id:
