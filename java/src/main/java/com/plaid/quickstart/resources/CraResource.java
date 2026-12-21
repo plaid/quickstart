@@ -96,30 +96,28 @@ public class CraResource {
   // Plaid Check generated after Link. In production, use the report_id from the
   // CRA_REPORT_READY webhook instead.
   private String getCraReportId() {
-    synchronized (QuickstartApplication.craLock) {
-      for (int i = 0; i < 20 && QuickstartApplication.craReportId == null; i++) {
-        LinkTokenGetResponse linkTokenGetResponse = PlaidApiHelper.callPlaid(
-          () -> plaidClient.link().getToken(LinkTokenGetRequest.builder()
-            .linkToken(QuickstartApplication.craLinkToken)
-            .build()));
-        QuickstartApplication.craReportId = linkTokenGetResponse.getLinkSessions()
-          .orElse(Collections.emptyList())
-          .stream()
-          .map(session -> session.getResults()
-            .flatMap(results -> results.getCraReportResults())
-            .flatMap(craReportResults -> craReportResults.getReportId()))
-          .flatMap(Optional::stream)
-          .findFirst()
-          .orElse(null);
-        if (QuickstartApplication.craReportId == null) {
-          sleep(1000);
-        }
-      }
+    for (int i = 0; i < 20 && QuickstartApplication.craReportId == null; i++) {
+      LinkTokenGetResponse linkTokenGetResponse = PlaidApiHelper.callPlaid(
+        () -> plaidClient.link().getToken(LinkTokenGetRequest.builder()
+          .linkToken(QuickstartApplication.craLinkToken)
+          .build()));
+      QuickstartApplication.craReportId = linkTokenGetResponse.getLinkSessions()
+        .orElse(Collections.emptyList())
+        .stream()
+        .map(session -> session.getResults()
+          .flatMap(results -> results.getCraReportResults())
+          .flatMap(craReportResults -> craReportResults.getReportId()))
+        .flatMap(Optional::stream)
+        .findFirst()
+        .orElse(null);
       if (QuickstartApplication.craReportId == null) {
-        throw PlaidApiHelper.quickstartError("No report_id yet. Finish Link first.");
+        sleep(1000);
       }
-      return QuickstartApplication.craReportId;
     }
+    if (QuickstartApplication.craReportId == null) {
+      throw PlaidApiHelper.quickstartError("No report_id yet. Finish Link first.");
+    }
+    return QuickstartApplication.craReportId;
   }
 
   // Retrieve one product from the report. You're billed for each product you retrieve.
@@ -146,27 +144,29 @@ public class CraResource {
   // separate snapshot, so it can include data newer than the report on screen.
   // https://plaid.com/docs/api/products/check-legacy/#cracheck_reportpdfget
   private String getCraPdf(List<CraPdfAddOns> addOns) throws IOException {
-    // Holding the lock while creating means two quick clicks don't create (and
-    // bill) two legacy reports.
-    synchronized (QuickstartApplication.craLock) {
-      if (!QuickstartApplication.craLegacyReportRequested) {
-        CraCheckReportCreateRequest._FinalStage request = CraCheckReportCreateRequest.builder()
-          // Required here. This Quickstart polls instead, so the placeholder uses
-          // the reserved .invalid domain and is never delivered.
-          .webhook("https://webhook.invalid/receive_webhook")
-          .daysRequested(CRA_DAYS_REQUESTED)
-          .consumerReportPermissiblePurpose(ConsumerReportPermissiblePurpose.EXTENSION_OF_CREDIT)
-          .userId(QuickstartApplication.userId);
-        if (plaidProducts.contains("cra_income_insights")) {
-          request.products(Arrays.asList(Products.CRA_BASE_REPORT, Products.CRA_INCOME_INSIGHTS));
-          request.incomeInsights(CraCheckReportCreateIncomeInsightsOptions.builder()
-            .incomeInsightsVersion(IncomeInsightsVersion.II2)
-            .build());
-        } else {
-          request.products(Arrays.asList(Products.CRA_BASE_REPORT));
-        }
+    if (!QuickstartApplication.craLegacyReportRequested) {
+      // Set before the call so a second request doesn't create another report while this one is in flight.
+      QuickstartApplication.craLegacyReportRequested = true;
+      CraCheckReportCreateRequest._FinalStage request = CraCheckReportCreateRequest.builder()
+        // Required here. This Quickstart polls instead, so the placeholder uses
+        // the reserved .invalid domain and is never delivered.
+        .webhook("https://webhook.invalid/receive_webhook")
+        .daysRequested(CRA_DAYS_REQUESTED)
+        .consumerReportPermissiblePurpose(ConsumerReportPermissiblePurpose.EXTENSION_OF_CREDIT)
+        .userId(QuickstartApplication.userId);
+      if (plaidProducts.contains("cra_income_insights")) {
+        request.products(Arrays.asList(Products.CRA_BASE_REPORT, Products.CRA_INCOME_INSIGHTS));
+        request.incomeInsights(CraCheckReportCreateIncomeInsightsOptions.builder()
+          .incomeInsightsVersion(IncomeInsightsVersion.II2)
+          .build());
+      } else {
+        request.products(Arrays.asList(Products.CRA_BASE_REPORT));
+      }
+      try {
         PlaidApiHelper.callPlaid(() -> plaidClient.checkReport().create(request.build()));
-        QuickstartApplication.craLegacyReportRequested = true;
+      } catch (RuntimeException e) {
+        QuickstartApplication.craLegacyReportRequested = false;
+        throw e;
       }
     }
 

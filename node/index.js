@@ -52,11 +52,11 @@ const SIGNAL_RULESET_KEY = process.env.SIGNAL_RULESET_KEY || '';
 // persistent data store
 let ACCESS_TOKEN = null;
 let USER_ID = null;
-// The Plaid Check link_token and report_id, and the request that creates the
-// legacy report used for PDFs. See getCraReportId and getCraPdf below.
+// The Plaid Check link_token and report_id, and whether a legacy report has
+// been requested for PDFs. See getCraReportId and getCraPdf below.
 let CRA_LINK_TOKEN = null;
 let CRA_REPORT_ID = null;
-let CRA_LEGACY_REPORT_CREATION = null;
+let CRA_LEGACY_REPORT_REQUESTED = false;
 let PUBLIC_TOKEN = null;
 let ITEM_ID = null;
 let ACCOUNT_ID = null;
@@ -205,7 +205,7 @@ app.post('/api/create_user_token', function (request, response, next) {
 
       const user = await client.user.create(userRequest);
       USER_ID = user.user_id;
-      CRA_LEGACY_REPORT_CREATION = null;
+      CRA_LEGACY_REPORT_REQUESTED = false;
       response.json(user);
     }).catch(next);
 });
@@ -779,11 +779,11 @@ const getCraReport = async (product) => {
 // separate snapshot, so it can include data newer than the report on screen.
 // https://plaid.com/docs/api/products/check-legacy/#cracheck_reportpdfget
 const getCraPdf = async (addOns) => {
-  // Concurrent requests await the same creation, so two quick clicks don't
-  // create (and bill) two legacy reports.
-  if (!CRA_LEGACY_REPORT_CREATION) {
+  if (!CRA_LEGACY_REPORT_REQUESTED) {
+    // Set before the call so a second request doesn't create another report while this one is in flight.
+    CRA_LEGACY_REPORT_REQUESTED = true;
     const includesIncomeInsights = PLAID_PRODUCTS.includes(Plaid.Products.CraIncomeInsights);
-    CRA_LEGACY_REPORT_CREATION = client.checkReport.create({
+    await client.checkReport.create({
       user_id: USER_ID,
       // Required here. This Quickstart polls instead, so the placeholder uses
       // the reserved .invalid domain and is never delivered.
@@ -795,12 +795,10 @@ const getCraPdf = async (addOns) => {
         : [Plaid.Products.CraBaseReport],
       ...(includesIncomeInsights && { income_insights: { income_insights_version: 'II2' } }),
     }).catch((error) => {
-      // Let the next request try again.
-      CRA_LEGACY_REPORT_CREATION = null;
+      CRA_LEGACY_REPORT_REQUESTED = false;
       throw error;
     });
   }
-  await CRA_LEGACY_REPORT_CREATION;
   const pdfResponse = await pollWithRetries(
     () => client.checkReport.getPdf({ user_id: USER_ID, add_ons: addOns }),
     2000,

@@ -13,7 +13,6 @@ import (
 	"slices"
 	"sort"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -155,9 +154,7 @@ var accessToken string
 var userID string
 
 // The Plaid Check link_token and report_id, and whether a legacy report has
-// been requested for PDFs. See getCraReportID and getCraPdf below. craMu
-// guards all three, since gin serves each request on its own goroutine.
-var craMu sync.Mutex
+// been requested for PDFs. See getCraReportID and getCraPdf below.
 var craLinkToken string
 var craReportID string
 var craLegacyReportRequested bool
@@ -776,10 +773,8 @@ func linkTokenCreate(
 		return "", err
 	}
 	if request.CraReportParameter != nil {
-		craMu.Lock()
 		craLinkToken = linkTokenCreateResp.LinkToken
 		craReportID = ""
-		craMu.Unlock()
 	}
 
 	return linkTokenCreateResp.LinkToken, nil
@@ -854,9 +849,7 @@ func userTokenCreate() error {
 		return err
 	}
 	userID = userCreateResp.UserID
-	craMu.Lock()
 	craLegacyReportRequested = false
-	craMu.Unlock()
 	fmt.Println("Created user with user_id:", userID)
 
 	return nil
@@ -1002,8 +995,6 @@ func craReportProducts(products []plaid.Products) []*plaid.CraReportProduct {
 // Plaid Check generated after Link. In production, use the report_id from the
 // CRA_REPORT_READY webhook instead.
 func getCraReportID(ctx context.Context) (string, error) {
-	craMu.Lock()
-	defer craMu.Unlock()
 	for retriesLeft := 20; craReportID == "" && retriesLeft > 0; retriesLeft-- {
 		linkTokenGetResp, err := client.Link.GetToken(ctx, &plaid.LinkTokenGetRequest{LinkToken: craLinkToken})
 		if err != nil {
@@ -1063,10 +1054,9 @@ func getCraReport(ctx context.Context, product plaid.Products) (*plaid.CraReport
 // separate snapshot, so it can include data newer than the report on screen.
 // https://plaid.com/docs/api/products/check-legacy/#cracheck_reportpdfget
 func getCraPdf(ctx context.Context, addOns []plaid.CraPdfAddOns) (string, error) {
-	// Holding the lock while creating means two quick clicks don't create (and
-	// bill) two legacy reports.
-	craMu.Lock()
 	if !craLegacyReportRequested {
+		// Set before the call so a second request doesn't create another report while this one is in flight.
+		craLegacyReportRequested = true
 		products := convertProducts(strings.Split(PLAID_PRODUCTS, ","))
 		request := &plaid.CraCheckReportCreateRequest{
 			UserID: plaid.String(userID),
@@ -1084,12 +1074,10 @@ func getCraPdf(ctx context.Context, addOns []plaid.CraPdfAddOns) (string, error)
 			}
 		}
 		if _, err := client.CheckReport.Create(ctx, request); err != nil {
-			craMu.Unlock()
+			craLegacyReportRequested = false
 			return "", err
 		}
-		craLegacyReportRequested = true
 	}
-	craMu.Unlock()
 
 	content, err := pollWithRetries(func() ([]byte, error) {
 		pdfResponse, err := client.CheckReport.GetPdf(ctx, &plaid.CraCheckReportPdfGetRequest{
