@@ -680,7 +680,7 @@ def get_cra_pdf_or_nil(plaid_client, user_id, products, add_ons = nil)
   end
   get_cra_pdf(plaid_client, user_id, add_ons)
 rescue StandardError => e
-  puts "Unable to get the CRA PDF: #{e.respond_to?(:body) ? e.body : e.message}"
+  puts "Unable to get the CRA PDF: #{e.respond_to?(:body) ? e.body.to_h : e.message}"
   nil
 end
 
