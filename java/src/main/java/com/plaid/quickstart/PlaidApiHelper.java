@@ -35,4 +35,15 @@ public class PlaidApiHelper {
             throw new PlaidApiException(result, e.statusCode());
         }
     }
+
+    // Wraps an error that didn't come from Plaid, such as a polling timeout, in
+    // the same shape so the frontend can show it.
+    public static PlaidApiException quickstartError(String message) {
+        Map<String, Object> error = new HashMap<>();
+        error.put("status_code", 500);
+        error.put("error_message", message);
+        Map<String, Object> result = new HashMap<>();
+        result.put("error", error);
+        return new PlaidApiException(result, 500);
+    }
 }

@@ -116,7 +116,7 @@ public class CraResource {
         }
       }
       if (QuickstartApplication.craReportId == null) {
-        throw new IllegalStateException("No report_id yet. Finish Link first.");
+        throw PlaidApiHelper.quickstartError("No report_id yet. Finish Link first.");
       }
       return QuickstartApplication.craReportId;
     }
@@ -249,7 +249,7 @@ public class CraResource {
         sleep(ms);
       }
     }
-    throw Throwables.propagate(new Exception("Ran out of retries while polling"));
+    throw PlaidApiHelper.quickstartError("Ran out of retries while polling");
   }
 
   private static void sleep(int ms) {

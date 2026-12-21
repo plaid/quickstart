@@ -13,6 +13,7 @@ from dotenv import load_dotenv
 from flask import Flask, request, jsonify
 from plaid import Plaid, PlaidEnvironment, PlaidError
 from plaid.core.api_error import ApiError
+from werkzeug.exceptions import HTTPException
 
 load_dotenv()
 
@@ -751,6 +752,16 @@ def handle_plaid_error(e):
     response = format_error(e)
     pretty_print_response(response)
     return jsonify(response), e.status_code
+
+# Return other errors, such as a missing report_id or a polling timeout, in the
+# same shape so the frontend can show them.
+@app.errorhandler(Exception)
+def handle_other_error(e):
+    if isinstance(e, HTTPException):
+        return e
+    response = {'error': {'error_message': str(e), 'status_code': 500}}
+    pretty_print_response(response)
+    return jsonify(response), 500
 
 if __name__ == '__main__':
     app.run(port=int(os.getenv('PORT', 8000)))

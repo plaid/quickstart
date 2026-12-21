@@ -216,7 +216,10 @@ func renderError(c *gin.Context, originalErr error) {
 	}
 
 	fmt.Println(originalErr.Error())
-	c.JSON(http.StatusInternalServerError, gin.H{"error": originalErr.Error()})
+	c.JSON(http.StatusInternalServerError, gin.H{"error": gin.H{
+		"error_message": originalErr.Error(),
+		"status_code":   http.StatusInternalServerError,
+	}})
 }
 
 func getAccessToken(c *gin.Context) {

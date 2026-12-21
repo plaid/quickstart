@@ -632,8 +632,12 @@ const getAssetReportWithRetries = (
 }
 
 const formatError = (error) => {
+  if (!error?.body) {
+    // Not a Plaid API error, e.g. a missing report_id or a polling timeout.
+    return { error: { error_message: error?.message ?? String(error), status_code: 500 } };
+  }
   return {
-    error: { ...error?.body, status_code: error?.statusCode },
+    error: { ...error.body, status_code: error.statusCode },
   };
 };
 

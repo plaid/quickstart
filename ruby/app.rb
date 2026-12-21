@@ -764,6 +764,8 @@ error Plaid::Errors::ApiError do |e|
 end
 
 error do
+  error_message = env['sinatra.error']&.message || 'An unexpected error occurred'
+  puts error_message
   status 500
   content_type :json
   {
@@ -771,7 +773,7 @@ error do
       status_code: 500,
       error_type: 'API_ERROR',
       error_code: 'INTERNAL_SERVER_ERROR',
-      error_message: 'An unexpected error occurred'
+      error_message: error_message
     }
   }.to_json
 end
