@@ -34,8 +34,8 @@ import {
   transformIncomeInsightsData,
   checkReportBaseReportCategories,
   checkReportInsightsCategories,
-  transformPartnerInsightsData,
-  checkReportPartnerInsightsCategories
+  transformPrismData,
+  checkReportPrismCategories
 } from "../../dataUtilities";
 
 const Products = () => {
@@ -186,7 +186,7 @@ const Products = () => {
           endpoint="cra/get_base_report"
           name="CRA Base Report"
           categories={checkReportBaseReportCategories}
-          schema="/cra/check_report/base_report/get"
+          schema="/cra/report/get"
           description="Retrieve a Consumer Report powered by Plaid Check"
           transformData={transformBaseReportGetData}
         />
@@ -197,20 +197,20 @@ const Products = () => {
           endpoint="cra/get_income_insights"
           name="CRA Income Insights"
           categories={checkReportInsightsCategories}
-          schema="/cra/check_report/income_insights/get"
+          schema="/cra/report/get"
           description="Retrieve cash flow information from your user's banks"
           transformData={transformIncomeInsightsData}
         />
       )}
 
-      {products.includes("cra_partner_insights") && (
+      {products.includes("cra_prism") && (
         <Endpoint
-          endpoint="cra/get_partner_insights"
-          name="CRA Partner Insights"
-          categories={checkReportPartnerInsightsCategories}
-          schema="/cra/check_report/partner_insights/get"
-          description="Retrieve cash flow insights from partners"
-          transformData={transformPartnerInsightsData}
+          endpoint="cra/get_prism"
+          name="CRA Prism"
+          categories={checkReportPrismCategories}
+          schema="/cra/report/get"
+          description="Retrieve cash flow scores from Prism Data"
+          transformData={transformPrismData}
         />
       )}
     </ProductTypesContainer>

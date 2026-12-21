@@ -4,9 +4,9 @@ type AccountBase = Plaid.AccountBase;
 type AccountsGetResponse = Plaid.AccountsGetResponse;
 type AssetReport = Plaid.AssetReport;
 type AuthGetResponse = Plaid.AuthGetResponse;
-type CraCheckReportBaseReportGetResponse = Plaid.CraCheckReportBaseReportGetResponse;
-type CraCheckReportIncomeInsightsGetResponse = Plaid.CraCheckReportIncomeInsightsGetResponse;
-type CraCheckReportPartnerInsightsGetResponse = Plaid.CraCheckReportPartnerInsightsGetResponse;
+type CraReportGetReport = Plaid.CraReportGetReport;
+type CraReportGetResponse = Plaid.CraReportGetResponse;
+type CraReportGetResponseProduct = Plaid.CraReportGetResponseProduct;
 type IdentityGetResponse = Plaid.IdentityGetResponse;
 type InstitutionsGetByIdResponse = Plaid.InstitutionsGetByIdResponse;
 type InvestmentsHoldingsGetResponse = Plaid.InvestmentsHoldingsGetResponse;
@@ -146,10 +146,9 @@ interface SignalDataItem {
 interface CreditReportGetItem {
   institution: string;
   accountName: string;
-  averageDaysBetweenTransactions: string | null;
-  averageInflowAmount: string | null;
-  averageOutflowAmount: string  | null;
   averageBalance: string | null;
+  daysAvailable: number;
+  transactions: number;
   balance: string | null;
 }
 
@@ -159,8 +158,8 @@ interface CreditInsightsGetItem {
   projectedAnnualIncome: string | null;
 }
 
-interface CreditPartnerInsightsGetItem {
-  firstDetectScore: number | null;
+interface CreditPrismGetItem {
+  detectScore: number | null;
   cashScore: number | null;
 }
 
@@ -191,7 +190,7 @@ export type DataItem =
   | StatementsDataItem
   | CreditReportGetItem
   | CreditInsightsGetItem
-  | CreditPartnerInsightsGetItem;
+  | CreditPrismGetItem;
 
 export type Data = Array<DataItem>;
 
@@ -507,16 +506,12 @@ export const checkReportBaseReportCategories: Array<Categories> = [
     field: "averageBalance"
   },
   {
-    title: "Avg. Inflow Amount",
-    field: "averageInflowAmount"
+    title: "Days Available",
+    field: "daysAvailable"
   },
   {
-    title: "Avg. Outflow Amount",
-    field: "averageOutflowAmount"
-  },
-  {
-    title: "Avg. Days Between Transactions",
-    field: "averageDaysBetweenTransactions"
+    title: "Transactions",
+    field: "transactions"
   }
 ];
 
@@ -535,14 +530,14 @@ export const checkReportInsightsCategories: Array<Categories> = [
   }
 ];
 
-export const checkReportPartnerInsightsCategories: Array<Categories> = [
+export const checkReportPrismCategories: Array<Categories> = [
   {
     title: "CashScore®",
     field: "cashScore",
   },
   {
-    title: "FirstDetect Score",
-    field: "firstDetectScore",
+    title: "CashScore® Detect",
+    field: "detectScore",
   }
 ];
 
@@ -902,31 +897,34 @@ export const transformAssetsData = (data: AssetResponseData) => {
   });
 };
 
-export const transformBaseReportGetData = (data: CraCheckReportBaseReportGetResponse) => {
-  const report = data.report;
-  return report.items.flatMap((item) =>
-    item.accounts.map((account) => {
-      const accountInsights = account.account_insights;
-      const averageInflow = accountInsights?.average_inflow_amounts?.pop()?.total_amount;
-      const averageOutflow = accountInsights?.average_outflow_amounts?.pop()?.total_amount;
-      return {
-        accountName: account.name,
-        averageDaysBetweenTransactions: accountInsights?.average_days_between_transactions?.toFixed(2),
-        averageInflowAmount:  formatCurrency(averageInflow?.amount, averageInflow?.iso_currency_code),
-        averageOutflowAmount: formatCurrency(averageOutflow?.amount, averageOutflow?.iso_currency_code),
-        averageBalance: formatCurrency(account.balances.average_balance, account.balances.iso_currency_code),
-        balance: formatCurrency(account.balances.available, account.balances.iso_currency_code)
-      };
-    })) as Array<CreditReportGetItem>;
+// /cra/report/get returns each requested product in report.products.
+const findCraProduct = <P extends CraReportGetResponseProduct["product"]>(
+  report: CraReportGetReport,
+  product: P
+) =>
+  report.products.find(
+    (p): p is Extract<CraReportGetResponseProduct, { product: P }> => p.product === product
+  );
+
+export const transformBaseReportGetData = (data: { report: CraReportGetReport }) => {
+  const baseReport = findCraProduct(data.report, "cra_base_report");
+  return (baseReport?.items ?? []).flatMap((item) =>
+    item.accounts.map((account) => ({
+      accountName: account.name,
+      averageBalance: formatCurrency(account.balances.average_balance, account.balances.iso_currency_code),
+      balance: formatCurrency(account.balances.available, account.balances.iso_currency_code),
+      daysAvailable: account.days_available,
+      transactions: account.transactions.length,
+    }))) as Array<CreditReportGetItem>;
 };
 
 
-export const transformIncomeInsightsData = (data: CraCheckReportIncomeInsightsGetResponse) => {
-  const report = data.report;
-  const metrics = report?.user_summary?.income_metrics?.[0];
+export const transformIncomeInsightsData = (data: { report: CraReportGetReport }) => {
+  const attributes = findCraProduct(data.report, "cra_income_insights")?.attributes;
+  const metrics = attributes?.user_summary?.income_metrics?.[0];
   return [
     {
-      incomeSourcesCount: report?.income_streams?.length ?? 0,
+      incomeSourcesCount: attributes?.income_streams?.length ?? 0,
       currentAnnualIncome: formatCurrency(
         metrics?.current?.annual.gross_income,
         metrics?.iso_currency_code
@@ -940,12 +938,12 @@ export const transformIncomeInsightsData = (data: CraCheckReportIncomeInsightsGe
 };
 
 
-export const transformPartnerInsightsData = (data: CraCheckReportPartnerInsightsGetResponse) => {
-  const report = data.report?.prism
+export const transformPrismData = (data: CraReportGetResponse) => {
+  const prism = findCraProduct(data.report, "cra_prism")?.prism;
   return [
     {
-      cashScore: report?.cash_score?.score,
-      firstDetectScore: report?.first_detect?.score,
+      cashScore: prism?.cashscore?.score,
+      detectScore: prism?.detect?.score,
     }
-  ] as Array<CreditPartnerInsightsGetItem>;
+  ] as Array<CreditPrismGetItem>;
 };

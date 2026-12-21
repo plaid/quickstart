@@ -48,8 +48,12 @@ const SIGNAL_RULESET_KEY = process.env.SIGNAL_RULESET_KEY || '';
 // We store the access_token in memory - in production, store it in a secure
 // persistent data store
 let ACCESS_TOKEN = null;
-let USER_TOKEN = null;
 let USER_ID = null;
+// The Plaid Check link_token and report_id, and whether a legacy report has
+// been requested for PDFs. See getCraReportId and getCraPdf below.
+let CRA_LINK_TOKEN = null;
+let CRA_REPORT_ID = null;
+let CRA_LEGACY_REPORT_REQUESTED = false;
 let PUBLIC_TOKEN = null;
 let ITEM_ID = null;
 let ACCOUNT_ID = null;
@@ -133,35 +137,29 @@ app.post('/api/create_link_token', function (request, response, next) {
       }
 
       if (PLAID_PRODUCTS.some(product => product.startsWith("cra_"))) {
-        // Use user_token if available, otherwise use user_id
-        if (USER_TOKEN) {
-          configs.user_token = USER_TOKEN;
-          // Keep user object when using user_token
-        } else if (USER_ID) {
-          configs.user_id = USER_ID;
-          // Remove user object when using user_id
-          delete configs.user;
-        }
-        configs.cra_options = {
-          days_requested: 60
+        configs.user_id = USER_ID;
+        delete configs.user;
+        configs.consumer_report_permissible_purpose = CRA_REPORT_SETTINGS.consumer_report_permissible_purpose;
+        // Plaid Check generates this report when the user finishes Link.
+        configs.cra_report_parameter = {
+          scope: CRA_REPORT_SETTINGS.scope,
+          decision_stage: CRA_REPORT_SETTINGS.decision_stage,
+          days_requested: CRA_DAYS_REQUESTED,
+          products: PLAID_PRODUCTS.filter(product => CRA_PRODUCTS[product]).map(product => CRA_PRODUCTS[product]),
         };
-        if (PLAID_PRODUCTS.includes(Plaid.Products.CraIncomeInsights)) {
-          // income_insights_version is only needed by clients with no default
-          // Income Insights version. It's set here so the sample works for every client.
-          configs.cra_options.income_insights = {
-            income_insights_version: 'II2'
-          };
-        }
-        configs.consumer_report_permissible_purpose = 'ACCOUNT_REVIEW_CREDIT';
       }
       const createTokenResponse = await client.link.createToken(configs);
       prettyPrintResponse(createTokenResponse);
+      if (configs.cra_report_parameter) {
+        CRA_LINK_TOKEN = createTokenResponse.link_token;
+        CRA_REPORT_ID = null;
+      }
       response.json(createTokenResponse);
     })
     .catch(next);
 });
 
-// Create a user token which can be used for Plaid Check, Income, or Multi-Item link flows
+// Create a user which can be used for Plaid Check, Income, or Multi-Item link flows
 // https://plaid.com/docs/api/users/#usercreate
 app.post('/api/create_user_token', function (request, response, next) {
   Promise.resolve()
@@ -169,11 +167,14 @@ app.post('/api/create_user_token', function (request, response, next) {
 
       const userRequest = {
         // Typically this will be a user ID number from your application.
-        client_user_id: 'user_' + uuidv4()
+        client_user_id: 'user_' + uuidv4(),
+        // with_upgraded_user is only needed by clients on the legacy User APIs.
+        // It's set here so the sample works for every client, and the
+        // /cra/report/* endpoints accept only the user_id it returns.
+        with_upgraded_user: true,
       }
 
       if (PLAID_PRODUCTS.some(product => product.startsWith("cra_"))) {
-        // Default to sending identity object
         userRequest.identity = {
           name: {
             given_name: 'Harry',
@@ -199,53 +200,10 @@ app.post('/api/create_user_token', function (request, response, next) {
         }
       }
 
-      try {
-        const user = await client.user.create(userRequest);
-
-        if (user.user_token) {
-          USER_TOKEN = user.user_token;
-        }
-        if (user.user_id) {
-          USER_ID = user.user_id;
-        }
-
-        response.json(user);
-      } catch (error) {
-        if (error.body &&
-            error.body.error_code === 'INVALID_FIELD' &&
-            PLAID_PRODUCTS.some(product => product.startsWith("cra_"))) {
-
-          // Retry with consumer_report_user_identity
-          delete userRequest.identity;
-          userRequest.consumer_report_user_identity = {
-            date_of_birth: '1980-07-31',
-            first_name: 'Harry',
-            last_name: 'Potter',
-            phone_numbers: ['+16174567890'],
-            emails: ['harrypotter@example.com'],
-            primary_address: {
-              city: 'New York',
-              region: 'NY',
-              street: '4 Privet Drive',
-              postal_code: '11111',
-              country: 'US'
-            }
-          }
-
-          const retryUser = await client.user.create(userRequest);
-
-          if (retryUser.user_token) {
-            USER_TOKEN = retryUser.user_token;
-          }
-          if (retryUser.user_id) {
-            USER_ID = retryUser.user_id;
-          }
-
-          response.json(retryUser);
-        } else {
-          throw error;
-        }
-      }
+      const user = await client.user.create(userRequest);
+      USER_ID = user.user_id;
+      CRA_LEGACY_REPORT_REQUESTED = false;
+      response.json(user);
     }).catch(next);
 });
 
@@ -762,121 +720,117 @@ app.get('/api/signal_evaluate', function (request, response, next) {
     .catch(next);
 });
 
-// Retrieve CRA Base Report and PDF
-// Base report: https://plaid.com/docs/api/products/check-legacy/#cracheck_reportbase_reportget
-// PDF: https://plaid.com/docs/api/products/check-legacy/#cracheck_reportpdfget
+// Report settings shared by /link/token/create and /cra/report/get.
+// /cra/report/get rejects a request whose scope, decision stage, or permissible
+// purpose doesn't match the report it's reading.
+const CRA_REPORT_SETTINGS = {
+  scope: 'CLIENT_USER',
+  decision_stage: 'DECISIONING',
+  consumer_report_permissible_purpose: 'EXTENSION_OF_CREDIT',
+};
+const CRA_DAYS_REQUESTED = 180;
+
+// The version of each Plaid Check product this Quickstart supports.
+const CRA_PRODUCTS = {
+  cra_base_report: { product: 'cra_base_report', version: 'V1' },
+  cra_income_insights: { product: 'cra_income_insights', version: 'V2' },
+  // Prism has no default, so options name the Prism scores to generate.
+  cra_prism: { product: 'cra_prism', version: 'V1', options: { cashscore: '4.1', detect: '4.1' } },
+};
+
+// Without webhooks, /link/token/get returns the report_id of the report
+// Plaid Check generated after Link. In production, use the report_id from the
+// CRA_REPORT_READY webhook instead.
+const getCraReportId = async () => {
+  for (let retriesLeft = 20; !CRA_REPORT_ID && retriesLeft > 0; retriesLeft--) {
+    const linkTokenGetResponse = await client.link.getToken({ link_token: CRA_LINK_TOKEN });
+    CRA_REPORT_ID = linkTokenGetResponse.link_sessions
+      ?.map((session) => session.results?.cra_report_results?.report_id)
+      .find(Boolean) ?? null;
+    if (!CRA_REPORT_ID) await sleep(1000);
+  }
+  if (!CRA_REPORT_ID) throw new Error('No report_id yet. Finish Link first.');
+  return CRA_REPORT_ID;
+};
+
+// Retrieve one product from the report. You're billed for each product you retrieve.
+// https://plaid.com/docs/api/products/check/#crareportget
+const getCraReport = async (product) => {
+  const reportId = await getCraReportId();
+  return pollWithRetries(() => client.craReport.get({
+    user_id: USER_ID,
+    report_id: reportId,
+    ...CRA_REPORT_SETTINGS,
+    // Omit options here: the options used to generate the report already apply.
+    products: [{ product, version: CRA_PRODUCTS[product].version }],
+  }));
+};
+
+// /cra/report/* doesn't return PDFs yet, and the legacy /cra/check_report/pdf/get
+// reads only reports generated by the legacy /cra/check_report/create. So the
+// first PDF request generates a legacy report from the same Items. It's a
+// separate snapshot, so it can include data newer than the report on screen.
+// https://plaid.com/docs/api/products/check-legacy/#cracheck_reportpdfget
+const getCraPdf = async (addOns) => {
+  if (!CRA_LEGACY_REPORT_REQUESTED) {
+    const includesIncomeInsights = PLAID_PRODUCTS.includes(Plaid.Products.CraIncomeInsights);
+    await client.checkReport.create({
+      user_id: USER_ID,
+      // Required here. This Quickstart polls instead, so the placeholder uses
+      // the reserved .invalid domain and is never delivered.
+      webhook: 'https://webhook.invalid/receive_webhook',
+      days_requested: CRA_DAYS_REQUESTED,
+      consumer_report_permissible_purpose: CRA_REPORT_SETTINGS.consumer_report_permissible_purpose,
+      products: includesIncomeInsights
+        ? [Plaid.Products.CraBaseReport, Plaid.Products.CraIncomeInsights]
+        : [Plaid.Products.CraBaseReport],
+      ...(includesIncomeInsights && { income_insights: { income_insights_version: 'II2' } }),
+    });
+    CRA_LEGACY_REPORT_REQUESTED = true;
+  }
+  const pdfResponse = await pollWithRetries(
+    () => client.checkReport.getPdf({ user_id: USER_ID, add_ons: addOns }),
+    2000,
+    30,
+  );
+  return Buffer.from(await pdfResponse.arrayBuffer()).toString('base64');
+};
+
+// Retrieve the CRA Base Report and a PDF of it
 app.get('/api/cra/get_base_report', function (request, response, next) {
   Promise.resolve()
     .then(async function () {
-      // Use user_token if available, otherwise use user_id
-      const userIdentifier = USER_TOKEN || USER_ID;
-      const identifierKey = USER_TOKEN ? 'user_token' : 'user_id';
-
-      const getResponse = await getCraBaseReportWithRetries(client, userIdentifier, identifierKey);
+      const getResponse = await getCraReport(Plaid.Products.CraBaseReport);
       prettyPrintResponse(getResponse);
+      response.json({ report: getResponse.report, pdf: await getCraPdf() });
+    })
+    .catch(next);
+});
 
-      const pdfRequest = {};
-      pdfRequest[identifierKey] = userIdentifier;
-
-      const pdfResponse = await client.checkReport.getPdf(pdfRequest);
-      const pdf = Buffer.from(await pdfResponse.arrayBuffer());
-
+// Retrieve CRA Income Insights and a PDF of the report with Income Insights
+app.get('/api/cra/get_income_insights', function (request, response, next) {
+  Promise.resolve()
+    .then(async function () {
+      const getResponse = await getCraReport(Plaid.Products.CraIncomeInsights);
+      prettyPrintResponse(getResponse);
       response.json({
         report: getResponse.report,
-        pdf: pdf.toString('base64'),
+        pdf: await getCraPdf([Plaid.Products.CraIncomeInsights]),
       });
     })
     .catch(next);
 });
 
-const getCraBaseReportWithRetries = (
-  plaidClient,
-  userIdentifier,
-  identifierKey = 'user_token'
-) => {
-  const requestBody = {};
-  requestBody[identifierKey] = userIdentifier;
-
-  return pollWithRetries(
-    async () => {
-      return await plaidClient.checkReport.getBaseReport(requestBody)
-    }
-  );
-};
-
-// Retrieve CRA Income Insights and PDF with Insights
-// Income insights: https://plaid.com/docs/api/products/check-legacy/#cracheck_reportincome_insightsget
-// PDF w/ income insights: https://plaid.com/docs/api/products/check-legacy/#cracheck_reportpdfget
-app.get('/api/cra/get_income_insights', async (req, res, next) => {
+// Retrieve Prism scores
+app.get('/api/cra/get_prism', function (request, response, next) {
   Promise.resolve()
     .then(async function () {
-      // Use user_token if available, otherwise use user_id
-      const userIdentifier = USER_TOKEN || USER_ID;
-      const identifierKey = USER_TOKEN ? 'user_token' : 'user_id';
-
-      const getResponse = await getCheckInsightsWithRetries(client, userIdentifier, identifierKey)
+      const getResponse = await getCraReport(Plaid.Products.CraPrism);
       prettyPrintResponse(getResponse);
-
-      const pdfRequest = {};
-      pdfRequest[identifierKey] = userIdentifier;
-      pdfRequest.add_ons = ['cra_income_insights'];
-
-      const pdfResponse = await client.checkReport.getPdf(pdfRequest);
-      const pdf = Buffer.from(await pdfResponse.arrayBuffer());
-
-      res.json({
-        report: getResponse.report,
-        pdf: pdf.toString('base64'),
-      });
+      response.json(getResponse);
     })
     .catch(next);
 });
-
-
-const getCheckInsightsWithRetries = (
-  plaidClient,
-  userIdentifier,
-  identifierKey
-) => pollWithRetries(
-  async () => {
-    const request = {};
-    request[identifierKey] = userIdentifier;
-    return await plaidClient.checkReport.getIncomeInsights(request);
-  }
-);
-
-// Retrieve CRA Partner Insights
-// https://plaid.com/docs/api/products/check-legacy/#cracheck_reportpartner_insightsget
-app.get('/api/cra/get_partner_insights', async (req, res, next) => {
-  Promise.resolve()
-    .then(async function () {
-      // Use user_token if available, otherwise use user_id
-      const userIdentifier = USER_TOKEN || USER_ID;
-      const identifierKey = USER_TOKEN ? 'user_token' : 'user_id';
-
-      const response = await getCheckParnterInsightsWithRetries(client, userIdentifier, identifierKey);
-      prettyPrintResponse(response);
-
-      res.json(response);
-    })
-    .catch(next);
-});
-
-
-const getCheckParnterInsightsWithRetries = (
-  plaidClient,
-  userIdentifier,
-  identifierKey = 'user_token'
-) => {
-  const requestBody = {};
-  requestBody[identifierKey] = userIdentifier;
-
-  return pollWithRetries(
-    async () => {
-      return await plaidClient.checkReport.getPartnerInsights(requestBody);
-    }
-  );
-};
 
 // Since this quickstart does not support webhooks, this function can be used to poll
 // an API that would otherwise be triggered by a webhook.
@@ -894,7 +848,7 @@ const pollWithRetries = (
       .catch((error) => {
         const errorCode = error?.body?.error_code;
         const statusCode = error?.statusCode;
-        const isRetryable = errorCode === 'PRODUCT_NOT_READY' || (statusCode >= 500 && statusCode < 600);
+        const isRetryable = errorCode === 'PRODUCT_NOT_READY' || errorCode === 'REPORT_NOT_READY' || (statusCode >= 500 && statusCode < 600);
         if (!isRetryable) {
           reject(error);
           return;

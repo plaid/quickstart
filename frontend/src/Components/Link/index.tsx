@@ -68,7 +68,7 @@ const Link = () => {
       if (isPaymentInitiation) {
         dispatch({ type: "SET_STATE", state: { isItemAccess: false } });
       } else if (isCraProductsExclusively) {
-        // When only CRA products are enabled, only user_token is needed. access_token/public_token exchange is not needed.
+        // When only CRA products are enabled, only user_id is needed. access_token/public_token exchange is not needed.
         dispatch({ type: "SET_STATE", state: { isItemAccess: false } });
       } else {
         await exchangePublicTokenForAccessToken();

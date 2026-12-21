@@ -136,7 +136,7 @@ func main() {
 	r.GET("/api/statements", statements)
 	r.GET("/api/cra/get_base_report", getCraBaseReportHandler)
 	r.GET("/api/cra/get_income_insights", getCraIncomeInsightsHandler)
-	r.GET("/api/cra/get_partner_insights", getCraPartnerInsightsHandler)
+	r.GET("/api/cra/get_prism", getCraPrismHandler)
 
 	err := r.Run(":" + APP_PORT)
 	if err != nil {
@@ -144,11 +144,16 @@ func main() {
 	}
 }
 
-// We store the access_token, user_token, and user_id in memory - in production, store it in a secure
+// We store the access_token and user_id in memory - in production, store it in a secure
 // persistent data store.
 var accessToken string
-var userToken string
 var userID string
+
+// The Plaid Check link_token and report_id, and whether a legacy report has
+// been requested for PDFs. See getCraReportID and getCraPdf below.
+var craLinkToken string
+var craReportID string
+var craLegacyReportRequested bool
 var itemID string
 
 var paymentID string
@@ -657,14 +662,7 @@ func createUserToken(c *gin.Context) {
 		renderError(c, err)
 		return
 	}
-	response := gin.H{}
-	if userToken != "" {
-		response["user_token"] = userToken
-	}
-	if userID != "" {
-		response["user_id"] = userID
-	}
-	c.JSON(http.StatusOK, response)
+	c.JSON(http.StatusOK, gin.H{"user_id": userID})
 }
 
 func convertCountryCodes(countryCodeStrs []string) []plaid.CountryCode {
@@ -697,9 +695,12 @@ func containsProduct(products []plaid.Products, product plaid.Products) bool {
 }
 
 func isCraProductList(products []plaid.Products) bool {
-	return containsProduct(products, plaid.ProductsCraBaseReport) ||
-		containsProduct(products, plaid.ProductsCraIncomeInsights) ||
-		containsProduct(products, plaid.ProductsCraPartnerInsights)
+	for _, product := range products {
+		if _, ok := craProductVersions[product]; ok {
+			return true
+		}
+	}
+	return false
 }
 
 // linkTokenCreate creates a link token using the specified parameters
@@ -743,27 +744,15 @@ func linkTokenCreate(
 		}
 
 		if isCraProductList(products) {
-			// Use user_token if available, otherwise use user_id
-			if userToken != "" {
-				fmt.Println("Creating link token with user_token:", userToken)
-				request.UserToken = plaid.String(userToken)
-				// Keep user object when using user_token
-			} else if userID != "" {
-				fmt.Println("Creating link token with user_id:", userID)
-				request.UserID = plaid.String(userID)
-				// Remove user object when using user_id
-				request.User = nil
-			} else {
-				fmt.Println("ERROR: Both userToken and userID are empty!")
-			}
-			request.ConsumerReportPermissiblePurpose = plaid.ConsumerReportPermissiblePurposeAccountReviewCredit.Ptr()
-			request.CraOptions = &plaid.LinkTokenCreateRequestCraOptions{DaysRequested: 60}
-			if containsProduct(products, plaid.ProductsCraIncomeInsights) {
-				// income_insights_version is only needed by clients with no default
-				// Income Insights version. It's set here so the sample works for every client.
-				request.CraOptions.IncomeInsights = &plaid.LinkTokenCreateRequestCraOptionsIncomeInsights{
-					IncomeInsightsVersion: plaid.IncomeInsightsVersionIi2.Ptr(),
-				}
+			request.UserID = plaid.String(userID)
+			request.User = nil
+			request.ConsumerReportPermissiblePurpose = plaid.ConsumerReportPermissiblePurposeExtensionOfCredit.Ptr()
+			// Plaid Check generates this report when the user finishes Link.
+			request.CraReportParameter = &plaid.LinkTokenCreateRequestCraReportParameter{
+				Scope:         plaid.LinkTokenCreateRequestCraReportParameterScopeClientUser,
+				DecisionStage: plaid.CraReportDecisionStageDecisioning,
+				DaysRequested: plaid.Int(craDaysRequested),
+				Products:      craReportProducts(products),
 			}
 		}
 	}
@@ -775,6 +764,10 @@ func linkTokenCreate(
 	linkTokenCreateResp, err := client.Link.CreateToken(ctx, request)
 	if err != nil {
 		return "", err
+	}
+	if request.CraReportParameter != nil {
+		craLinkToken = linkTokenCreateResp.LinkToken
+		craReportID = ""
 	}
 
 	return linkTokenCreateResp.LinkToken, nil
@@ -803,21 +796,22 @@ func createPaymentUserID() (string, error) {
 	return userCreateResp.UserID, nil
 }
 
-// Create a user token which can be used for Plaid Check, Income, or Multi-Item link flows
+// Create a user which can be used for Plaid Check, Income, or Multi-Item link flows
 // https://plaid.com/docs/api/users/#usercreate
 func userTokenCreate() error {
 	ctx := context.Background()
 
-	clientUserID := time.Now().String()
-
 	request := &plaid.UserCreateRequest{
 		// Typically this will be a user ID number from your application.
-		ClientUserID: clientUserID,
+		ClientUserID: time.Now().String(),
+		// with_upgraded_user is only needed by clients on the legacy User APIs.
+		// It's set here so the sample works for every client, and the
+		// /cra/report/* endpoints accept only the user_id it returns.
+		WithUpgradedUser: plaid.Bool(true),
 	}
 
 	products := convertProducts(strings.Split(PLAID_PRODUCTS, ","))
 	if isCraProductList(products) {
-		// Try with Identity field first (new-style)
 		request.Identity = &plaid.ClientUserIdentity{
 			Name: &plaid.ClientUserIdentityName{
 				GivenName:  "Harry",
@@ -845,45 +839,11 @@ func userTokenCreate() error {
 
 	userCreateResp, err := client.User.Create(ctx, request)
 	if err != nil {
-		plaidErr, _, ok := toPlaidError(err)
-		if ok && plaidErr.ErrorCode == "INVALID_FIELD" {
-			request2 := &plaid.UserCreateRequest{ClientUserID: clientUserID}
-
-			if isCraProductList(products) {
-				request2.ConsumerReportUserIdentity = &plaid.ConsumerReportUserIdentity{
-					FirstName:    "Harry",
-					LastName:     "Potter",
-					PhoneNumbers: []string{"+16174567890"},
-					Emails:       []string{"harrypotter@example.com"},
-					DateOfBirth:  plaid.Time(plaid.MustParseDate("1980-07-31")),
-					PrimaryAddress: &plaid.AddressData{
-						City:       plaid.String("New York"),
-						Region:     plaid.String("NY"),
-						Street:     plaid.String("4 Privet Drive"),
-						PostalCode: plaid.String("11111"),
-						Country:    plaid.String("US"),
-					},
-				}
-			}
-
-			userCreateResp, err = client.User.Create(ctx, request2)
-			if err != nil {
-				return err
-			}
-		} else {
-			return err
-		}
+		return err
 	}
-
-	// Store both user_token and user_id
-	if userCreateResp.UserToken != nil {
-		userToken = *userCreateResp.UserToken
-		fmt.Println("Created user with user_token:", userToken)
-	}
-	if userCreateResp.UserID != "" {
-		userID = userCreateResp.UserID
-		fmt.Println("Created user with user_id:", userID)
-	}
+	userID = userCreateResp.UserID
+	craLegacyReportRequested = false
+	fmt.Println("Created user with user_id:", userID)
 
 	return nil
 }
@@ -985,42 +945,161 @@ func pollForAssetReport(ctx context.Context, assetReportToken string) (*plaid.As
 	}, 1000, 20)
 }
 
-// craUserRef mirrors the legacy "user_token if available, otherwise user_id" logic.
-func craUserRef() (token *string, id *string) {
-	if userToken != "" {
-		return plaid.String(userToken), nil
-	} else if userID != "" {
-		return nil, plaid.String(userID)
-	}
-	return nil, nil
+const craDaysRequested = 180
+
+// The version of each Plaid Check product this Quickstart supports.
+var craProductVersions = map[plaid.Products]string{
+	plaid.ProductsCraBaseReport:     "V1",
+	plaid.ProductsCraIncomeInsights: "V2",
+	plaid.ProductsCraPrism:          "V1",
 }
 
-// Retrieve CRA Base Report and PDF
-// Base report: https://plaid.com/docs/api/products/check-legacy/#cracheck_reportbase_reportget
-// PDF: https://plaid.com/docs/api/products/check-legacy/#cracheck_reportpdfget
+// craReportProducts returns the Plaid Check products to generate after Link.
+func craReportProducts(products []plaid.Products) []*plaid.CraReportProduct {
+	craProducts := []*plaid.CraReportProduct{}
+	for _, product := range products {
+		version := craProductVersions[product]
+		switch product {
+		case plaid.ProductsCraBaseReport:
+			craProducts = append(craProducts, &plaid.CraReportProduct{
+				CraBaseReport: &plaid.CraReportCreateBaseReportProductConfig{Version: version},
+			})
+		case plaid.ProductsCraIncomeInsights:
+			craProducts = append(craProducts, &plaid.CraReportProduct{
+				CraIncomeInsights: &plaid.CraReportCreateIncomeInsightsProductConfig{Version: version},
+			})
+		case plaid.ProductsCraPrism:
+			// Prism has no default, so options name the Prism scores to generate.
+			craProducts = append(craProducts, &plaid.CraReportProduct{
+				CraPrism: &plaid.CraReportCreatePrismProductConfig{
+					Version: version,
+					Options: &plaid.CraReportCreatePrismOptions{
+						Cashscore: plaid.CraReportCreatePrismCashScoreVersionFour1.Ptr(),
+						Detect:    plaid.CraReportCreatePrismDetectVersionFour1.Ptr(),
+					},
+				},
+			})
+		}
+	}
+	return craProducts
+}
+
+// Without webhooks, /link/token/get returns the report_id of the report
+// Plaid Check generated after Link. In production, use the report_id from the
+// CRA_REPORT_READY webhook instead.
+func getCraReportID(ctx context.Context) (string, error) {
+	for retriesLeft := 20; craReportID == "" && retriesLeft > 0; retriesLeft-- {
+		linkTokenGetResp, err := client.Link.GetToken(ctx, &plaid.LinkTokenGetRequest{LinkToken: craLinkToken})
+		if err != nil {
+			return "", err
+		}
+		for _, session := range linkTokenGetResp.LinkSessions {
+			if session.Results != nil && session.Results.CraReportResults != nil && session.Results.CraReportResults.ReportID != nil {
+				craReportID = *session.Results.CraReportResults.ReportID
+				break
+			}
+		}
+		if craReportID == "" {
+			time.Sleep(time.Second)
+		}
+	}
+	if craReportID == "" {
+		return "", errors.New("no report_id yet; finish Link first")
+	}
+	return craReportID, nil
+}
+
+// Retrieve one product from the report. You're billed for each product you retrieve.
+// https://plaid.com/docs/api/products/check/#crareportget
+func getCraReport(ctx context.Context, product plaid.Products) (*plaid.CraReportGetResponse, error) {
+	reportID, err := getCraReportID(ctx)
+	if err != nil {
+		return nil, err
+	}
+	// Omit options here: the options used to generate the report already apply.
+	version := craProductVersions[product]
+	requestProduct := &plaid.CraReportGetRequestProduct{}
+	switch product {
+	case plaid.ProductsCraBaseReport:
+		requestProduct.CraBaseReport = &plaid.CraBaseReportProduct{Version: version}
+	case plaid.ProductsCraIncomeInsights:
+		requestProduct.CraIncomeInsights = &plaid.CraIncomeInsightsProduct{Version: version}
+	case plaid.ProductsCraPrism:
+		requestProduct.CraPrism = &plaid.CraPrismProduct{Version: version}
+	}
+	return pollWithRetries(func() (*plaid.CraReportGetResponse, error) {
+		// The scope, decision stage, and permissible purpose must match the ones
+		// the report was generated with in linkTokenCreate.
+		return client.CraReport.Get(ctx, &plaid.CraReportGetRequest{
+			UserID:                           userID,
+			ReportID:                         plaid.String(reportID),
+			Scope:                            plaid.CraReportScopeClientUser.Ptr(),
+			DecisionStage:                    plaid.CraReportGetRequestDecisionStageDecisioning,
+			ConsumerReportPermissiblePurpose: plaid.CraReportGetRequestConsumerReportPermissiblePurposeExtensionOfCredit.Ptr(),
+			Products:                         []*plaid.CraReportGetRequestProduct{requestProduct},
+		})
+	}, 1000, 20)
+}
+
+// /cra/report/* doesn't return PDFs yet, and the legacy /cra/check_report/pdf/get
+// reads only reports generated by the legacy /cra/check_report/create. So the
+// first PDF request generates a legacy report from the same Items. It's a
+// separate snapshot, so it can include data newer than the report on screen.
+// https://plaid.com/docs/api/products/check-legacy/#cracheck_reportpdfget
+func getCraPdf(ctx context.Context, addOns []plaid.CraPdfAddOns) (string, error) {
+	if !craLegacyReportRequested {
+		products := convertProducts(strings.Split(PLAID_PRODUCTS, ","))
+		request := &plaid.CraCheckReportCreateRequest{
+			UserID: plaid.String(userID),
+			// Required here. This Quickstart polls instead, so the placeholder uses
+			// the reserved .invalid domain and is never delivered.
+			Webhook:                          "https://webhook.invalid/receive_webhook",
+			DaysRequested:                    craDaysRequested,
+			ConsumerReportPermissiblePurpose: plaid.ConsumerReportPermissiblePurposeExtensionOfCredit,
+			Products:                         []plaid.Products{plaid.ProductsCraBaseReport},
+		}
+		if containsProduct(products, plaid.ProductsCraIncomeInsights) {
+			request.Products = append(request.Products, plaid.ProductsCraIncomeInsights)
+			request.IncomeInsights = &plaid.CraCheckReportCreateIncomeInsightsOptions{
+				IncomeInsightsVersion: plaid.IncomeInsightsVersionIi2.Ptr(),
+			}
+		}
+		if _, err := client.CheckReport.Create(ctx, request); err != nil {
+			return "", err
+		}
+		craLegacyReportRequested = true
+	}
+
+	content, err := pollWithRetries(func() ([]byte, error) {
+		pdfResponse, err := client.CheckReport.GetPdf(ctx, &plaid.CraCheckReportPdfGetRequest{
+			UserID: plaid.String(userID),
+			AddOns: addOns,
+		})
+		if err != nil {
+			return nil, err
+		}
+		return io.ReadAll(pdfResponse)
+	}, 2000, 30)
+	if err != nil {
+		return "", err
+	}
+	return base64.StdEncoding.EncodeToString(content), nil
+}
+
+// Retrieve the CRA Base Report and a PDF of it
 func getCraBaseReportHandler(c *gin.Context) {
 	ctx := context.Background()
-	getResponse, err := getCraBaseReportWithRetries(ctx)
+	getResponse, err := getCraReport(ctx, plaid.ProductsCraBaseReport)
 	if err != nil {
 		renderError(c, err)
 		return
 	}
 
-	token, id := craUserRef()
-	pdfResponse, err := client.CheckReport.GetPdf(ctx, &plaid.CraCheckReportPdfGetRequest{UserToken: token, UserID: id})
+	encodedPdf, err := getCraPdf(ctx, nil)
 	if err != nil {
 		renderError(c, err)
 		return
 	}
-
-	content, err := io.ReadAll(pdfResponse)
-	if err != nil {
-		renderError(c, err)
-		return
-	}
-
-	// convert pdf to base64
-	encodedPdf := base64.StdEncoding.EncodeToString(content)
 
 	c.JSON(http.StatusOK, gin.H{
 		"report": getResponse.Report,
@@ -1028,43 +1107,20 @@ func getCraBaseReportHandler(c *gin.Context) {
 	})
 }
 
-func getCraBaseReportWithRetries(ctx context.Context) (*plaid.CraCheckReportBaseReportGetResponse, error) {
-	return pollWithRetries(func() (*plaid.CraCheckReportBaseReportGetResponse, error) {
-		token, id := craUserRef()
-		return client.CheckReport.GetBaseReport(ctx, &plaid.CraCheckReportBaseReportGetRequest{UserToken: token, UserID: id})
-	}, 1000, 20)
-}
-
-// Retrieve CRA Income Insights and PDF with Insights
-// Income insights: https://plaid.com/docs/api/products/check-legacy/#cracheck_reportincome_insightsget
-// PDF w/ income insights: https://plaid.com/docs/api/products/check-legacy/#cracheck_reportpdfget
+// Retrieve CRA Income Insights and a PDF of the report with Income Insights
 func getCraIncomeInsightsHandler(c *gin.Context) {
 	ctx := context.Background()
-	getResponse, err := getCraIncomeInsightsWithRetries(ctx)
+	getResponse, err := getCraReport(ctx, plaid.ProductsCraIncomeInsights)
 	if err != nil {
 		renderError(c, err)
 		return
 	}
 
-	token, id := craUserRef()
-	pdfResponse, err := client.CheckReport.GetPdf(ctx, &plaid.CraCheckReportPdfGetRequest{
-		UserToken: token,
-		UserID:    id,
-		AddOns:    []plaid.CraPdfAddOns{plaid.CraPdfAddOnsCraIncomeInsights},
-	})
+	encodedPdf, err := getCraPdf(ctx, []plaid.CraPdfAddOns{plaid.CraPdfAddOnsCraIncomeInsights})
 	if err != nil {
 		renderError(c, err)
 		return
 	}
-
-	content, err := io.ReadAll(pdfResponse)
-	if err != nil {
-		renderError(c, err)
-		return
-	}
-
-	// convert pdf to base64
-	encodedPdf := base64.StdEncoding.EncodeToString(content)
 
 	c.JSON(http.StatusOK, gin.H{
 		"report": getResponse.Report,
@@ -1072,33 +1128,16 @@ func getCraIncomeInsightsHandler(c *gin.Context) {
 	})
 }
 
-func getCraIncomeInsightsWithRetries(ctx context.Context) (*plaid.CraCheckReportIncomeInsightsGetResponse, error) {
-	return pollWithRetries(func() (*plaid.CraCheckReportIncomeInsightsGetResponse, error) {
-		token, id := craUserRef()
-		return client.CheckReport.GetIncomeInsights(ctx, &plaid.CraCheckReportIncomeInsightsGetRequest{UserToken: token, UserID: id})
-	}, 1000, 20)
-}
-
-// Retrieve CRA Partner Insights
-// https://plaid.com/docs/api/products/check-legacy/#cracheck_reportpartner_insightsget
-func getCraPartnerInsightsHandler(c *gin.Context) {
+// Retrieve Prism scores
+func getCraPrismHandler(c *gin.Context) {
 	ctx := context.Background()
-	getResponse, err := getCraPartnerInsightsWithRetries(ctx)
+	getResponse, err := getCraReport(ctx, plaid.ProductsCraPrism)
 	if err != nil {
 		renderError(c, err)
 		return
 	}
 
-	c.JSON(http.StatusOK, gin.H{
-		"report": getResponse.Report,
-	})
-}
-
-func getCraPartnerInsightsWithRetries(ctx context.Context) (*plaid.CraCheckReportPartnerInsightsGetResponse, error) {
-	return pollWithRetries(func() (*plaid.CraCheckReportPartnerInsightsGetResponse, error) {
-		token, id := craUserRef()
-		return client.CheckReport.GetPartnerInsights(ctx, &plaid.CraCheckReportPartnerInsightsGetRequest{UserToken: token, UserID: id})
-	}, 1000, 20)
+	c.JSON(http.StatusOK, getResponse)
 }
 
 // Since this quickstart does not support webhooks, this function can be used to poll
@@ -1114,7 +1153,7 @@ func pollWithRetries[T any](requestCallback func() (T, error), ms int, retriesLe
 	response, err := requestCallback()
 	if err != nil {
 		plaidErr, status, ok := toPlaidError(err)
-		isProductNotReady := ok && plaidErr.ErrorCode == "PRODUCT_NOT_READY"
+		isProductNotReady := ok && (plaidErr.ErrorCode == "PRODUCT_NOT_READY" || plaidErr.ErrorCode == "REPORT_NOT_READY")
 		isServerError := status >= 500
 		if !isProductNotReady && !isServerError {
 			return zero, err

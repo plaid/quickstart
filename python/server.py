@@ -73,10 +73,14 @@ payment_id = None
 # We store the transfer_id in memory - in production, store it in a secure
 # persistent data store.
 transfer_id = None
-# We store the user_token in memory - in production, store it in a secure
+# We store the user_id in memory - in production, store it in a secure
 # persistent data store.
-user_token = None
 user_id = None
+# The Plaid Check link_token and report_id, and whether a legacy report has
+# been requested for PDFs. See get_cra_report_id and get_cra_pdf below.
+cra_link_token = None
+cra_report_id = None
+cra_legacy_report_requested = False
 
 item_id = None
 
@@ -167,13 +171,11 @@ def create_link_token_for_payment():
 
 @app.route('/api/create_link_token', methods=['POST'])
 def create_link_token():
-    global user_token
-    global user_id
-    # Build request based on whether we have user_token or user_id
-    cra_products = ["cra_base_report", "cra_income_insights", "cra_partner_insights"]
-    is_cra = any(product in cra_products for product in PLAID_PRODUCTS)
+    global cra_link_token
+    global cra_report_id
+    is_cra = any(product.startswith('cra_') for product in PLAID_PRODUCTS)
 
-    if is_cra and user_id and not user_token:
+    if is_cra:
         # For user_id, don't include user field
         request: dict[str, Any] = dict(
             products=products,
@@ -182,7 +184,6 @@ def create_link_token():
             language='en'
         )
     else:
-        # For user_token or non-CRA products, include user field
         request = dict(
             products=products,
             client_name="Plaid Quickstart",
@@ -203,108 +204,67 @@ def create_link_token():
         request['statements']=statements
 
     if is_cra:
-        # Use user_token if available, otherwise use user_id
-        if user_token:
-            request['user_token'] = user_token
-        elif user_id:
-            request['user_id'] = user_id
-        request['consumer_report_permissible_purpose'] = 'ACCOUNT_REVIEW_CREDIT'
-        request['cra_options'] = {
-            'days_requested': 60
+        request['user_id'] = user_id
+        request['consumer_report_permissible_purpose'] = CRA_REPORT_SETTINGS['consumer_report_permissible_purpose']
+        # Plaid Check generates this report when the user finishes Link.
+        request['cra_report_parameter'] = {
+            'scope': CRA_REPORT_SETTINGS['scope'],
+            'decision_stage': CRA_REPORT_SETTINGS['decision_stage'],
+            'days_requested': CRA_DAYS_REQUESTED,
+            'products': [CRA_PRODUCTS[product] for product in PLAID_PRODUCTS if product in CRA_PRODUCTS],
         }
-        if 'cra_income_insights' in PLAID_PRODUCTS:
-            # income_insights_version is only needed by clients with no default
-            # Income Insights version. It's set here so the sample works for every client.
-            request['cra_options']['income_insights'] = {
-                'income_insights_version': 'II2'
-            }
     # create link token
     response = client.link.create_token(**request)
+    if is_cra:
+        cra_link_token = response.link_token
+        cra_report_id = None
     return jsonify(response.dict())
 
-# Create a user token which can be used for Plaid Check, Income, or Multi-Item link flows
+# Create a user which can be used for Plaid Check, Income, or Multi-Item link flows
 # https://plaid.com/docs/api/users/#usercreate
 @app.route('/api/create_user_token', methods=['POST'])
 def create_user_token():
-    global user_token
     global user_id
-    client_user_id = "user_" + str(uuid.uuid4())
+    global cra_legacy_report_requested
+    user_create_request: dict[str, Any] = dict(
+        # Typically this will be a user ID number from your application.
+        client_user_id="user_" + str(uuid.uuid4()),
+        # with_upgraded_user is only needed by clients on the legacy User APIs.
+        # It's set here so the sample works for every client, and the
+        # /cra/report/* endpoints accept only the user_id it returns.
+        with_upgraded_user=True,
+    )
 
-    try:
-        user_create_request: dict[str, Any] = dict(
-            # Typically this will be a user ID number from your application.
-            client_user_id=client_user_id
+    if any(product.startswith('cra_') for product in PLAID_PRODUCTS):
+        identity = dict(
+            name={
+                "given_name": "Harry",
+                "family_name": "Potter"
+            },
+            date_of_birth= date(1980, 7, 31),
+            phone_numbers= [{
+                "data": '+16174567890',
+                "primary": True
+            }],
+            emails= [{
+                "data": 'harrypotter@example.com',
+                "primary": True
+            }],
+            addresses= [{
+                "street1": '4 Privet Drive',
+                "city": 'New York',
+                "region": 'NY',
+                "postal_code": '11111',
+                "country": 'US',
+                "primary": True
+            }]
         )
+        user_create_request["identity"] = identity
 
-        cra_products = ["cra_base_report", "cra_income_insights", "cra_partner_insights"]
-        if any(product in cra_products for product in PLAID_PRODUCTS):
-            # Try with identity first (new style)
-            identity = dict(
-                name={
-                    "given_name": "Harry",
-                    "family_name": "Potter"
-                },
-                date_of_birth= date(1980, 7, 31),
-                phone_numbers= [{
-                    "data": '+16174567890',
-                    "primary": True
-                }],
-                emails= [{
-                    "data": 'harrypotter@example.com',
-                    "primary": True
-                }],
-                addresses= [{
-                    "street1": '4 Privet Drive',
-                    "city": 'New York',
-                    "region": 'NY',
-                    "postal_code": '11111',
-                    "country": 'US',
-                    "primary": True
-                }]
-            )
-            user_create_request["identity"] = identity
-
-        user_response = client.user.create(**user_create_request)
-        # Store both user_token and user_id
-        if user_response.user_token is not None:
-            user_token = user_response.user_token
-        if user_response.user_id is not None:
-            user_id = user_response.user_id
-        return jsonify(user_response.dict())
-    except ApiError as e:
-        # Retry with consumer_report_user_identity if identity fails
-        error_body = e.body
-        if (isinstance(error_body, PlaidError) and error_body.error_code == 'INVALID_FIELD' and
-            any(product in cra_products for product in PLAID_PRODUCTS)):
-            try:
-                retry_request: dict[str, Any] = dict(
-                    client_user_id=client_user_id
-                )
-                consumer_report_user_identity = dict(
-                    first_name="Harry",
-                    last_name="Potter",
-                    date_of_birth= date(1980, 7, 31),
-                    phone_numbers= ['+16174567890'],
-                    emails= ['harrypotter@example.com'],
-                    primary_address= {
-                        "city": 'New York',
-                        "region": 'NY',
-                        "street": '4 Privet Drive',
-                        "postal_code": '11111',
-                        "country": 'US'
-                    }
-                )
-                retry_request["consumer_report_user_identity"] = consumer_report_user_identity
-                user_response = client.user.create(**retry_request)
-                # Store both user_token and user_id
-                if user_response.user_token is not None:
-                    user_token = user_response.user_token
-                if user_response.user_id is not None:
-                    user_id = user_response.user_id
-                return jsonify(user_response.dict())
-            except ApiError:
-                raise
-        raise
+    user_response = client.user.create(**user_create_request)
+    user_id = user_response.user_id
+    cra_legacy_report_requested = False
+    return jsonify(user_response.dict())
 
 
 # Exchange token flow - exchange a Link public_token for
@@ -625,79 +585,114 @@ def item():
     return jsonify({'error': None, 'item': response.dict()[
         'item'], 'institution': institution_response.dict()['institution']})
 
-# Retrieve CRA Base Report and PDF
-# Base report: https://plaid.com/docs/api/products/check-legacy/#cracheck_reportbase_reportget
-# PDF: https://plaid.com/docs/api/products/check-legacy/#cracheck_reportpdfget
+# Report settings shared by /link/token/create and /cra/report/get.
+# /cra/report/get rejects a request whose scope, decision stage, or permissible
+# purpose doesn't match the report it's reading.
+CRA_REPORT_SETTINGS = {
+    'scope': 'CLIENT_USER',
+    'decision_stage': 'DECISIONING',
+    'consumer_report_permissible_purpose': 'EXTENSION_OF_CREDIT',
+}
+CRA_DAYS_REQUESTED = 180
+
+# The version of each Plaid Check product this Quickstart supports.
+CRA_PRODUCTS = {
+    'cra_base_report': {'product': 'cra_base_report', 'version': 'V1'},
+    'cra_income_insights': {'product': 'cra_income_insights', 'version': 'V2'},
+    # Prism has no default, so options name the Prism scores to generate.
+    'cra_prism': {'product': 'cra_prism', 'version': 'V1', 'options': {'cashscore': '4.1', 'detect': '4.1'}},
+}
+
+# Without webhooks, /link/token/get returns the report_id of the report
+# Plaid Check generated after Link. In production, use the report_id from the
+# CRA_REPORT_READY webhook instead.
+def get_cra_report_id():
+    global cra_report_id
+    retries_left = 20
+    while cra_report_id is None and retries_left > 0:
+        link_token_get_response = client.link.get_token(link_token=cra_link_token)
+        cra_report_id = next(
+            (session.results.cra_report_results.report_id
+             for session in link_token_get_response.link_sessions or []
+             if session.results and session.results.cra_report_results
+             and session.results.cra_report_results.report_id),
+            None)
+        if cra_report_id is None:
+            retries_left -= 1
+            time.sleep(1)
+    if cra_report_id is None:
+        raise Exception('No report_id yet. Finish Link first.')
+    return cra_report_id
+
+# Retrieve one product from the report. You're billed for each product you retrieve.
+# https://plaid.com/docs/api/products/check/#crareportget
+def get_cra_report(product):
+    if not user_id:
+        raise Exception('You must call /api/create_user_token first')
+    report_id = get_cra_report_id()
+    return poll_with_retries(lambda: client.cra_report.get(
+        user_id=user_id,
+        report_id=report_id,
+        **CRA_REPORT_SETTINGS,
+        # Omit options here: the options used to generate the report already apply.
+        products=[{'product': product, 'version': CRA_PRODUCTS[product]['version']}],
+    ))
+
+# /cra/report/* doesn't return PDFs yet, and the legacy /cra/check_report/pdf/get
+# reads only reports generated by the legacy /cra/check_report/create. So the
+# first PDF request generates a legacy report from the same Items. It's a
+# separate snapshot, so it can include data newer than the report on screen.
+# https://plaid.com/docs/api/products/check-legacy/#cracheck_reportpdfget
+def get_cra_pdf(add_ons=None):
+    global cra_legacy_report_requested
+    if not cra_legacy_report_requested:
+        legacy_report_request: dict[str, Any] = dict(
+            user_id=user_id,
+            # Required here. This Quickstart polls instead, so the placeholder uses
+            # the reserved .invalid domain and is never delivered.
+            webhook='https://webhook.invalid/receive_webhook',
+            days_requested=CRA_DAYS_REQUESTED,
+            consumer_report_permissible_purpose=CRA_REPORT_SETTINGS['consumer_report_permissible_purpose'],
+            products=['cra_base_report'],
+        )
+        if 'cra_income_insights' in PLAID_PRODUCTS:
+            legacy_report_request['products'].append('cra_income_insights')
+            legacy_report_request['income_insights'] = {'income_insights_version': 'II2'}
+        client.check_report.create(**legacy_report_request)
+        cra_legacy_report_requested = True
+
+    pdf_request: dict[str, Any] = dict(user_id=user_id)
+    if add_ons:
+        pdf_request['add_ons'] = add_ons
+    pdf_response = poll_with_retries(
+        lambda: b''.join(client.check_report.get_pdf(**pdf_request)), ms=2000, retries_left=30)
+    return base64.b64encode(pdf_response).decode('utf-8')
+
+# Retrieve the CRA Base Report and a PDF of it
 @app.route('/api/cra/get_base_report', methods=['GET'])
-def cra_check_report():
-    if not user_token and not user_id:
-        return jsonify({'error': 'You must call /api/create_user_token first'}), 400
-    # Use user_token if available, otherwise use user_id
-    if user_token:
-        base_report_request: dict[str, Any] = dict(user_token=user_token, item_ids=[])
-    elif user_id:
-        base_report_request = dict(user_id=user_id, item_ids=[])
-
-    get_response = poll_with_retries(lambda: client.check_report.get_base_report(**base_report_request))
+def cra_base_report():
+    get_response = get_cra_report('cra_base_report')
     pretty_print_response(get_response.dict())
-
-    if user_token:
-        pdf_request: dict[str, Any] = dict(user_token=user_token)
-    elif user_id:
-        pdf_request = dict(user_id=user_id)
-
-    pdf_response = b''.join(client.check_report.get_pdf(**pdf_request))
-
     return jsonify({
         'report': get_response.dict()['report'],
-        'pdf': base64.b64encode(pdf_response).decode('utf-8')
+        'pdf': get_cra_pdf()
     })
 
-# Retrieve CRA Income Insights and PDF with Insights
-# Income insights: https://plaid.com/docs/api/products/check-legacy/#cracheck_reportincome_insightsget
-# PDF w/ income insights: https://plaid.com/docs/api/products/check-legacy/#cracheck_reportpdfget
+# Retrieve CRA Income Insights and a PDF of the report with Income Insights
 @app.route('/api/cra/get_income_insights', methods=['GET'])
 def cra_income_insights():
-    if not user_token and not user_id:
-        return jsonify({'error': 'You must call /api/create_user_token first'}), 400
-    # Use user_token if available, otherwise use user_id
-    insights_request: dict[str, Any] = {}
-    if user_token:
-        insights_request = dict(user_token=user_token)
-    elif user_id:
-        insights_request = dict(user_id=user_id)
-
-    get_response = poll_with_retries(lambda: client.check_report.get_income_insights(**insights_request))
+    get_response = get_cra_report('cra_income_insights')
     pretty_print_response(get_response.dict())
-
-    pdf_request: dict[str, Any] = {}
-    if user_token:
-        pdf_request = dict(user_token=user_token, add_ons=['cra_income_insights'])
-    elif user_id:
-        pdf_request = dict(user_id=user_id, add_ons=['cra_income_insights'])
-
-    pdf_response = b''.join(client.check_report.get_pdf(**pdf_request))
-
     return jsonify({
         'report': get_response.dict()['report'],
-        'pdf': base64.b64encode(pdf_response).decode('utf-8')
+        'pdf': get_cra_pdf(['cra_income_insights'])
     })
 
-# Retrieve CRA Partner Insights
-# https://plaid.com/docs/api/products/check-legacy/#cracheck_reportpartner_insightsget
-@app.route('/api/cra/get_partner_insights', methods=['GET'])
-def cra_partner_insights():
-    if not user_token and not user_id:
-        return jsonify({'error': 'You must call /api/create_user_token first'}), 400
-    # Use user_token if available, otherwise use user_id
-    if user_token:
-        partner_request: dict[str, Any] = dict(user_token=user_token)
-    elif user_id:
-        partner_request = dict(user_id=user_id)
-
-    response = poll_with_retries(lambda: client.check_report.get_partner_insights(**partner_request))
+# Retrieve Prism scores
+@app.route('/api/cra/get_prism', methods=['GET'])
+def cra_prism():
+    response = get_cra_report('cra_prism')
     pretty_print_response(response.dict())
-
     return jsonify(response.dict())
 
 # Since this quickstart does not support webhooks, this function can be used to poll
@@ -713,7 +708,7 @@ def poll_with_retries(request_callback, ms=1000, retries_left=20):
             # The body is the parsed Plaid error, or the raw body when the
             # response wasn't a Plaid error.
             error_code = e.body.error_code if isinstance(e.body, PlaidError) else ''
-            is_retryable = error_code == 'PRODUCT_NOT_READY' or (
+            is_retryable = error_code in ('PRODUCT_NOT_READY', 'REPORT_NOT_READY') or (
                 e.status_code is not None and e.status_code >= 500)
             if not is_retryable:
                 raise e
