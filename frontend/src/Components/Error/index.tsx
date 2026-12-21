@@ -25,6 +25,13 @@ const errorPaths: { [key: string]: string } = {
   TRANSFER_ERROR: "transfer",
   SIGNAL_ERROR: "signal",
   CHECK_REPORT_ERROR: "plaid-check",
+  CONSUMER_REPORT_ERROR: "plaid-check",
+  CRA_REPORT_ERROR: "plaid-check",
+  CRA_MONITORING_ERROR: "cra-monitoring",
+  INCOME_VERIFICATION_ERROR: "income",
+  PARTNER_ERROR: "partner",
+  TRANSACTION_ERROR: "virtual-account",
+  IDEMPOTENCY_ERROR: "virtual-account",
   TRANSACTIONS_ERROR: "transactions",
   USER_ERROR: "user",
 };
