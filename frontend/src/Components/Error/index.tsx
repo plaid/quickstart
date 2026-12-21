@@ -22,6 +22,11 @@ const errorPaths: { [key: string]: string } = {
   RATE_LIMIT_EXCEEDED: "rate-limit-exceeded",
   RECAPTCHA_ERROR: "recaptcha",
   SANDBOX_ERROR: "sandbox",
+  TRANSFER_ERROR: "transfer",
+  SIGNAL_ERROR: "signal",
+  CHECK_REPORT_ERROR: "plaid-check",
+  TRANSACTIONS_ERROR: "transactions",
+  USER_ERROR: "user",
 };
 
 const Error = (props: Props) => {
@@ -32,7 +37,9 @@ const Error = (props: Props) => {
     const errorPath = errorPaths[errorType];
 
     setPath(
-      `https://plaid.com/docs/errors/${errorPath}/#${props.error.error_code?.toLowerCase()}`
+      errorPath
+        ? `https://plaid.com/docs/errors/${errorPath}/#${props.error.error_code?.toLowerCase()}`
+        : "https://plaid.com/docs/errors/"
     );
   }, [props.error]);
 
