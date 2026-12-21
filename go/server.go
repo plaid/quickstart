@@ -1161,7 +1161,7 @@ func pollWithRetries[T any](requestCallback func() (T, error), ms int, retriesLe
 	response, err := requestCallback()
 	if err != nil {
 		plaidErr, status, ok := toPlaidError(err)
-		isProductNotReady := ok && (plaidErr.ErrorCode == "PRODUCT_NOT_READY" || plaidErr.ErrorCode == "REPORT_NOT_READY")
+		isProductNotReady := ok && (plaidErr.ErrorCode == "PRODUCT_NOT_READY" || plaidErr.ErrorCode == "REPORT_NOT_READY" || plaidErr.ErrorCode == "CONSUMER_REPORT_NOT_FOUND")
 		isServerError := status >= 500
 		if !isProductNotReady && !isServerError {
 			return zero, err

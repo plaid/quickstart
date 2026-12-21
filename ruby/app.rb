@@ -730,7 +730,7 @@ def poll_with_retries(ms = 1000, retries_left = 20)
     yield
   rescue Plaid::Errors::ApiError => e
     error_code = e.body&.error_code
-    is_retryable = %w[PRODUCT_NOT_READY REPORT_NOT_READY].include?(error_code) || e.code >= 500
+    is_retryable = %w[PRODUCT_NOT_READY REPORT_NOT_READY CONSUMER_REPORT_NOT_FOUND].include?(error_code) || e.code >= 500
     raise e unless is_retryable
 
     if retries_left > 0

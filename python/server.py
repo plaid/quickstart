@@ -725,7 +725,7 @@ def poll_with_retries(request_callback, ms=1000, retries_left=20):
             # The body is the parsed Plaid error, or the raw body when the
             # response wasn't a Plaid error.
             error_code = e.body.error_code if isinstance(e.body, PlaidError) else ''
-            is_retryable = error_code in ('PRODUCT_NOT_READY', 'REPORT_NOT_READY') or (
+            is_retryable = error_code in ('PRODUCT_NOT_READY', 'REPORT_NOT_READY', 'CONSUMER_REPORT_NOT_FOUND') or (
                 e.status_code is not None and e.status_code >= 500)
             if not is_retryable:
                 raise e

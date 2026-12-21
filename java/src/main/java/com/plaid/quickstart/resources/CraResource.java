@@ -238,7 +238,8 @@ public class CraResource {
       } catch (PlaidApiException e) {
         Map<String, Object> error = (Map<String, Object>) e.getErrorResponse().get("error");
         Object errorCode = error != null ? error.get("error_code") : null;
-        boolean isNotReady = "PRODUCT_NOT_READY".equals(errorCode) || "REPORT_NOT_READY".equals(errorCode);
+        boolean isNotReady = "PRODUCT_NOT_READY".equals(errorCode) || "REPORT_NOT_READY".equals(errorCode)
+            || "CONSUMER_REPORT_NOT_FOUND".equals(errorCode);
         boolean isServerError = error != null && error.get("status_code") instanceof Integer && (Integer) error.get("status_code") >= 500;
         if (!isNotReady && !isServerError) {
           throw e;

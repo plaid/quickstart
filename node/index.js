@@ -870,7 +870,7 @@ const pollWithRetries = (
       .catch((error) => {
         const errorCode = error?.body?.error_code;
         const statusCode = error?.statusCode;
-        const isRetryable = errorCode === 'PRODUCT_NOT_READY' || errorCode === 'REPORT_NOT_READY' || (statusCode >= 500 && statusCode < 600);
+        const isRetryable = errorCode === 'PRODUCT_NOT_READY' || errorCode === 'REPORT_NOT_READY' || errorCode === 'CONSUMER_REPORT_NOT_FOUND' || (statusCode >= 500 && statusCode < 600);
         if (!isRetryable) {
           reject(error);
           return;
