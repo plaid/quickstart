@@ -42,6 +42,8 @@ PLAID_ENVIRONMENTS = {
 if PLAID_ENV not in PLAID_ENVIRONMENTS:
     raise ValueError(
         f"Unknown PLAID_ENV {PLAID_ENV!r}; use one of: {', '.join(PLAID_ENVIRONMENTS)}")
+if 'cra_partner_insights' in PLAID_PRODUCTS:
+    raise ValueError('cra_partner_insights was replaced by cra_prism. Update PLAID_PRODUCTS in .env.')
 
 # Parameters used for the OAuth redirect Link flow.
 #

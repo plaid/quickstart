@@ -97,6 +97,9 @@ public class QuickstartApplication extends Application<QuickstartConfiguration> 
         throw new IllegalArgumentException("Error: unknown PLAID_ENV \"" + configuration.getPlaidEnv() + "\"");
     }
     List<String> plaidProducts = Arrays.asList(configuration.getPlaidProducts().split(","));
+    if (plaidProducts.contains("cra_partner_insights")) {
+      throw new IllegalArgumentException("Error: cra_partner_insights was replaced by cra_prism. Update PLAID_PRODUCTS in .env.");
+    }
     List<String> countryCodes = Arrays.asList(configuration.getPlaidCountryCodes().split(","));
     String plaidClientId = System.getenv("PLAID_CLIENT_ID");
     String plaidSecret = System.getenv("PLAID_SECRET");

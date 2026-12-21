@@ -10,6 +10,7 @@ import (
 	"log"
 	"net/http"
 	"os"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -71,6 +72,9 @@ func init() {
 	// set defaults
 	if PLAID_PRODUCTS == "" {
 		PLAID_PRODUCTS = "transactions"
+	}
+	if slices.Contains(strings.Split(PLAID_PRODUCTS, ","), "cra_partner_insights") {
+		log.Fatal("Error: cra_partner_insights was replaced by cra_prism. Update PLAID_PRODUCTS in .env.")
 	}
 	if PLAID_COUNTRY_CODES == "" {
 		PLAID_COUNTRY_CODES = "US"

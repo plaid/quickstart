@@ -22,6 +22,9 @@ const sleep = (ms) => new Promise(resolve => setTimeout(resolve, ms));
 const PLAID_PRODUCTS = (process.env.PLAID_PRODUCTS || Plaid.Products.Transactions).split(
   ',',
 );
+if (PLAID_PRODUCTS.includes('cra_partner_insights')) {
+  throw new Error('cra_partner_insights was replaced by cra_prism. Update PLAID_PRODUCTS in .env.');
+}
 
 // PLAID_COUNTRY_CODES is a comma-separated list of countries for which users
 // will be able to select institutions from.

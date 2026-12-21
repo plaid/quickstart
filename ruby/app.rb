@@ -36,6 +36,7 @@ client = Plaid::PlaidApi.new(
   version: '2020-09-14'
 )
 products = ENV['PLAID_PRODUCTS'].split(',')
+raise 'cra_partner_insights was replaced by cra_prism. Update PLAID_PRODUCTS in .env.' if products.include?('cra_partner_insights')
 # We store the access_token and user_id in memory - in production, store it in a secure
 # persistent data store.
 access_token = nil
