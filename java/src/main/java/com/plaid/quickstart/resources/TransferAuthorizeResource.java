@@ -17,6 +17,7 @@ import com.plaid.client.resources.accounts.requests.AccountsGetRequest;
 import com.plaid.client.types.AccountsGetResponse;
 
 import java.util.List;
+import java.util.UUID;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.Produces;
@@ -54,6 +55,8 @@ public class TransferAuthorizeResource {
         .amount("1.00")
         .user(user)
         .achClass(AchClass.PPD)
+        // Use a unique key per authorization, and send the same key when retrying it, so a retry can't create a duplicate transfer.
+        .idempotencyKey(UUID.randomUUID().toString())
         .build();
 
       TransferAuthorizationCreateResponse responseBody = PlaidApiHelper.callPlaid(

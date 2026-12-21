@@ -504,6 +504,8 @@ func transferAuthorize(c *gin.Context) {
 		Network:     transferNetwork,
 		Amount:      "1.00",
 		AchClass:    achClass.Ptr(),
+		// Use a unique key per authorization, and send the same key when retrying it, so a retry can't create a duplicate transfer.
+		IdempotencyKey: plaid.String(uuid.New().String()),
 		User: &plaid.TransferAuthorizationUserInRequest{
 			LegalName: "FirstName LastName",
 		},

@@ -324,6 +324,8 @@ get '/api/transfer_authorize' do
     network: 'ach',
     amount: '1.00',
     ach_class: 'ppd',
+    # Use a unique key per authorization, and send the same key when retrying it, so a retry can't create a duplicate transfer.
+    idempotency_key: SecureRandom.uuid,
     user: {
       legal_name: 'FirstName LastName',
       email_address: 'foobar@email.com',
