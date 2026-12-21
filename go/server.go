@@ -1086,6 +1086,17 @@ func getCraPdf(ctx context.Context, addOns []plaid.CraPdfAddOns) (string, error)
 	return base64.StdEncoding.EncodeToString(content), nil
 }
 
+// The PDF is a bonus, so a failed PDF step shouldn't discard a report that
+// /cra/report/get already returned. Log the error and return no PDF instead.
+func getCraPdfOrNil(ctx context.Context, addOns []plaid.CraPdfAddOns) *string {
+	encodedPdf, err := getCraPdf(ctx, addOns)
+	if err != nil {
+		fmt.Println("Unable to get the CRA PDF:", err)
+		return nil
+	}
+	return &encodedPdf
+}
+
 // Retrieve the CRA Base Report and a PDF of it
 func getCraBaseReportHandler(c *gin.Context) {
 	ctx := context.Background()
@@ -1095,15 +1106,9 @@ func getCraBaseReportHandler(c *gin.Context) {
 		return
 	}
 
-	encodedPdf, err := getCraPdf(ctx, nil)
-	if err != nil {
-		renderError(c, err)
-		return
-	}
-
 	c.JSON(http.StatusOK, gin.H{
 		"report": getResponse.Report,
-		"pdf":    encodedPdf,
+		"pdf":    getCraPdfOrNil(ctx, nil),
 	})
 }
 
@@ -1116,15 +1121,9 @@ func getCraIncomeInsightsHandler(c *gin.Context) {
 		return
 	}
 
-	encodedPdf, err := getCraPdf(ctx, []plaid.CraPdfAddOns{plaid.CraPdfAddOnsCraIncomeInsights})
-	if err != nil {
-		renderError(c, err)
-		return
-	}
-
 	c.JSON(http.StatusOK, gin.H{
 		"report": getResponse.Report,
-		"pdf":    encodedPdf,
+		"pdf":    getCraPdfOrNil(ctx, []plaid.CraPdfAddOns{plaid.CraPdfAddOnsCraIncomeInsights}),
 	})
 }
 

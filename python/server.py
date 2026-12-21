@@ -668,6 +668,15 @@ def get_cra_pdf(add_ons=None):
         lambda: b''.join(client.check_report.get_pdf(**pdf_request)), ms=2000, retries_left=30)
     return base64.b64encode(pdf_response).decode('utf-8')
 
+# The PDF is a bonus, so a failed PDF step shouldn't discard a report that
+# /cra/report/get already returned. Log the error and return no PDF instead.
+def get_cra_pdf_or_none(add_ons=None):
+    try:
+        return get_cra_pdf(add_ons)
+    except Exception as e:
+        print('Unable to get the CRA PDF:', e.body if isinstance(e, ApiError) else e)
+        return None
+
 # Retrieve the CRA Base Report and a PDF of it
 @app.route('/api/cra/get_base_report', methods=['GET'])
 def cra_base_report():
@@ -675,7 +684,7 @@ def cra_base_report():
     pretty_print_response(get_response.dict())
     return jsonify({
         'report': get_response.dict()['report'],
-        'pdf': get_cra_pdf()
+        'pdf': get_cra_pdf_or_none()
     })
 
 # Retrieve CRA Income Insights and a PDF of the report with Income Insights
@@ -685,7 +694,7 @@ def cra_income_insights():
     pretty_print_response(get_response.dict())
     return jsonify({
         'report': get_response.dict()['report'],
-        'pdf': get_cra_pdf(['cra_income_insights'])
+        'pdf': get_cra_pdf_or_none(['cra_income_insights'])
     })
 
 # Retrieve Prism scores

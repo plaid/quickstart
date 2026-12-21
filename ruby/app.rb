@@ -663,6 +663,15 @@ def get_cra_pdf(plaid_client, user_id, add_ons = nil)
   Base64.encode64(pdf_response)
 end
 
+# The PDF is a bonus, so a failed PDF step shouldn't discard a report that
+# /cra/report/get already returned. Log the error and return no PDF instead.
+def get_cra_pdf_or_nil(plaid_client, user_id, add_ons = nil)
+  get_cra_pdf(plaid_client, user_id, add_ons)
+rescue StandardError => e
+  puts "Unable to get the CRA PDF: #{e.respond_to?(:body) ? e.body : e.message}"
+  nil
+end
+
 # Retrieve the CRA Base Report and a PDF of it
 get '/api/cra/get_base_report' do
   cra_report_id ||= get_cra_report_id(client, cra_link_token)
@@ -677,7 +686,7 @@ get '/api/cra/get_base_report' do
   content_type :json
   {
     report: get_response.report.to_h,
-    pdf: get_cra_pdf(client, user_id)
+    pdf: get_cra_pdf_or_nil(client, user_id)
   }.to_json
 end
 
@@ -695,7 +704,7 @@ get '/api/cra/get_income_insights' do
   content_type :json
   {
     report: get_response.report.to_h,
-    pdf: get_cra_pdf(client, user_id, [Plaid::Types::CraPdfAddOns::CRA_INCOME_INSIGHTS])
+    pdf: get_cra_pdf_or_nil(client, user_id, [Plaid::Types::CraPdfAddOns::CRA_INCOME_INSIGHTS])
   }.to_json
 end
 

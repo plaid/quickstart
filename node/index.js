@@ -796,13 +796,24 @@ const getCraPdf = async (addOns) => {
   return Buffer.from(await pdfResponse.arrayBuffer()).toString('base64');
 };
 
+// The PDF is a bonus, so a failed PDF step shouldn't discard a report that
+// /cra/report/get already returned. Log the error and return no PDF instead.
+const getCraPdfOrNull = async (addOns) => {
+  try {
+    return await getCraPdf(addOns);
+  } catch (error) {
+    console.log('Unable to get the CRA PDF:', error?.body ?? error?.message ?? error);
+    return null;
+  }
+};
+
 // Retrieve the CRA Base Report and a PDF of it
 app.get('/api/cra/get_base_report', function (request, response, next) {
   Promise.resolve()
     .then(async function () {
       const getResponse = await getCraReport(Plaid.Products.CraBaseReport);
       prettyPrintResponse(getResponse);
-      response.json({ report: getResponse.report, pdf: await getCraPdf() });
+      response.json({ report: getResponse.report, pdf: await getCraPdfOrNull() });
     })
     .catch(next);
 });
@@ -815,7 +826,7 @@ app.get('/api/cra/get_income_insights', function (request, response, next) {
       prettyPrintResponse(getResponse);
       response.json({
         report: getResponse.report,
-        pdf: await getCraPdf([Plaid.Products.CraIncomeInsights]),
+        pdf: await getCraPdfOrNull([Plaid.Products.CraIncomeInsights]),
       });
     })
     .catch(next);

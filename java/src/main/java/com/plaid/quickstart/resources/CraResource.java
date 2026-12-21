@@ -174,6 +174,17 @@ public class CraResource {
     }
   }
 
+  // The PDF is a bonus, so a failed PDF step shouldn't discard a report that
+  // /cra/report/get already returned. Log the error and return no PDF instead.
+  private String getCraPdfOrNull(List<CraPdfAddOns> addOns) {
+    try {
+      return getCraPdf(addOns);
+    } catch (Exception e) {
+      System.out.println("Unable to get the CRA PDF: " + e.getMessage());
+      return null;
+    }
+  }
+
   // Retrieve the CRA Base Report and a PDF of it
   @GET
   @Path("/get_base_report")
@@ -183,7 +194,7 @@ public class CraResource {
 
     Map<String, Object> responseMap = new HashMap<>();
     responseMap.put("report", response.getReport());
-    responseMap.put("pdf", getCraPdf(Collections.emptyList()));
+    responseMap.put("pdf", getCraPdfOrNull(Collections.emptyList()));
     return responseMap;
   }
 
@@ -196,7 +207,7 @@ public class CraResource {
 
     Map<String, Object> responseMap = new HashMap<>();
     responseMap.put("report", response.getReport());
-    responseMap.put("pdf", getCraPdf(Arrays.asList(CraPdfAddOns.CRA_INCOME_INSIGHTS)));
+    responseMap.put("pdf", getCraPdfOrNull(Arrays.asList(CraPdfAddOns.CRA_INCOME_INSIGHTS)));
     return responseMap;
   }
 

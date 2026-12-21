@@ -19,6 +19,7 @@ const Endpoint = (props: Props) => {
   const [showTable, setShowTable] = useState(false);
   const [transformedData, setTransformedData] = useState<Data>([]);
   const [pdf, setPdf] = useState<string | null>(null);
+  const [pdfUnavailable, setPdfUnavailable] = useState(false);
   const [error, setError] = useState<ErrorDataItem | null>(null);
   const [isLoading, setIsLoading] = useState(false);
 
@@ -32,9 +33,9 @@ const Endpoint = (props: Props) => {
       return;
     }
     setTransformedData(props.transformData(data)); // transform data into proper format for each individual product
-    if (data.pdf != null) {
-      setPdf(data.pdf);
-    }
+    setPdf(data.pdf ?? null);
+    // Endpoints that offer a PDF return pdf: null when there isn't one.
+    setPdfUnavailable(data.pdf === null);
     setShowTable(true);
     setIsLoading(false);
   };
@@ -84,6 +85,11 @@ const Endpoint = (props: Props) => {
             >
               Download PDF
             </a>
+          )}
+          {pdfUnavailable && (
+            <span className={`${styles.pdf} text-[1.4rem]`}>
+              No PDF available
+            </span>
           )}
         </div>
       </div>
