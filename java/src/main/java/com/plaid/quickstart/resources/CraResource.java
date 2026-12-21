@@ -40,8 +40,8 @@ public class CraResource {
   }
 
   // Retrieve CRA Base Report and PDF
-  // Base report: https://plaid.com/docs/check/api/#cracheck_reportbase_reportget
-  // PDF: https://plaid.com/docs/check/api/#cracheck_reportpdfget
+  // Base report: https://plaid.com/docs/api/products/check-legacy/#cracheck_reportbase_reportget
+  // PDF: https://plaid.com/docs/api/products/check-legacy/#cracheck_reportpdfget
   @GET
   @Path("/get_base_report")
   public Map getBaseReport() throws IOException {
@@ -76,9 +76,9 @@ public class CraResource {
 
   // Retrieve CRA Income Insights and PDF with Insights
   // Income insights:
-  // https://plaid.com/docs/check/api/#cracheck_reportincome_insightsget
+  // https://plaid.com/docs/api/products/check-legacy/#cracheck_reportincome_insightsget
   // PDF w/ income insights:
-  // https://plaid.com/docs/check/api/#cracheck_reportpdfget
+  // https://plaid.com/docs/api/products/check-legacy/#cracheck_reportpdfget
   @GET
   @Path("/get_income_insights")
   public Map getIncomeInsights() throws IOException {
@@ -113,7 +113,7 @@ public class CraResource {
   }
 
   // Retrieve CRA Partner Insights
-  // https://plaid.com/docs/check/api/#cracheck_reportpartner_insightsget
+  // https://plaid.com/docs/api/products/check-legacy/#cracheck_reportpartner_insightsget
   @GET
   @Path("/get_partner_insights")
   public CraCheckReportPartnerInsightsGetResponse getPartnerInsights() throws IOException {

@@ -618,8 +618,8 @@ post '/api/create_link_token_for_payment' do
 end
 
 # Retrieve CRA Base Report and PDF
-# Base report: https://plaid.com/docs/check/api/#cracheck_reportbase_reportget
-# PDF: https://plaid.com/docs/check/api/#cracheck_reportpdfget
+# Base report: https://plaid.com/docs/api/products/check-legacy/#cracheck_reportbase_reportget
+# PDF: https://plaid.com/docs/api/products/check-legacy/#cracheck_reportpdfget
 get '/api/cra/get_base_report' do
   get_response = get_cra_base_report_with_retries(client, user_token, user_id)
   pretty_print_response(get_response.to_h)
@@ -658,8 +658,8 @@ def get_cra_base_report_with_retries(plaid_client, user_token, user_id)
 end
 
 # Retrieve CRA Income Insights and PDF with Insights
-# Income insights: https://plaid.com/docs/check/api/#cracheck_reportincome_insightsget
-# PDF w/ income insights: https://plaid.com/docs/check/api/#cracheck_reportpdfget
+# Income insights: https://plaid.com/docs/api/products/check-legacy/#cracheck_reportincome_insightsget
+# PDF w/ income insights: https://plaid.com/docs/api/products/check-legacy/#cracheck_reportpdfget
 get '/api/cra/get_income_insights' do
   get_response = get_income_insights_with_retries(client, user_token, user_id)
   pretty_print_response(get_response.to_h)
@@ -698,7 +698,7 @@ def get_income_insights_with_retries(plaid_client, user_token, user_id)
 end
 
 # Retrieve CRA Partner Insights
-# https://plaid.com/docs/check/api/#cracheck_reportpartner_insightsget
+# https://plaid.com/docs/api/products/check-legacy/#cracheck_reportpartner_insightsget
 get '/api/cra/get_partner_insights' do
   response = get_check_partner_insights_with_retries(client, user_token, user_id)
   pretty_print_response(response.to_h)
