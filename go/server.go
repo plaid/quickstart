@@ -140,7 +140,7 @@ func main() {
 	r.GET("/api/statements", statements)
 	r.GET("/api/cra/get_base_report", getCraBaseReportHandler)
 	r.GET("/api/cra/get_income_insights", getCraIncomeInsightsHandler)
-	r.GET("/api/cra/get_prism", getCraPrismHandler)
+	r.GET("/api/cra/get_partner_insights", getCraPartnerInsightsHandler)
 
 	err := r.Run(":" + APP_PORT)
 	if err != nil {
@@ -1136,8 +1136,8 @@ func getCraIncomeInsightsHandler(c *gin.Context) {
 	})
 }
 
-// Retrieve Prism scores
-func getCraPrismHandler(c *gin.Context) {
+// Retrieve CRA Partner Insights
+func getCraPartnerInsightsHandler(c *gin.Context) {
 	ctx := context.Background()
 	getResponse, err := getCraReport(ctx, plaid.ProductsCraPrism)
 	if err != nil {

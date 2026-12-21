@@ -158,7 +158,7 @@ interface CreditInsightsGetItem {
   projectedAnnualIncome: string | null;
 }
 
-interface CreditPrismGetItem {
+interface CreditPartnerInsightsGetItem {
   detectScore: number | null;
   cashScore: number | null;
 }
@@ -190,7 +190,7 @@ export type DataItem =
   | StatementsDataItem
   | CreditReportGetItem
   | CreditInsightsGetItem
-  | CreditPrismGetItem;
+  | CreditPartnerInsightsGetItem;
 
 export type Data = Array<DataItem>;
 
@@ -530,7 +530,7 @@ export const checkReportInsightsCategories: Array<Categories> = [
   }
 ];
 
-export const checkReportPrismCategories: Array<Categories> = [
+export const checkReportPartnerInsightsCategories: Array<Categories> = [
   {
     title: "CashScore®",
     field: "cashScore",
@@ -938,12 +938,12 @@ export const transformIncomeInsightsData = (data: { report: CraReportGetReport }
 };
 
 
-export const transformPrismData = (data: CraReportGetResponse) => {
+export const transformPartnerInsightsData = (data: CraReportGetResponse) => {
   const prism = findCraProduct(data.report, "cra_prism")?.prism;
   return [
     {
       cashScore: prism?.cashscore?.score,
       detectScore: prism?.detect?.score,
     }
-  ] as Array<CreditPrismGetItem>;
+  ] as Array<CreditPartnerInsightsGetItem>;
 };

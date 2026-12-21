@@ -710,8 +710,8 @@ get '/api/cra/get_income_insights' do
   }.to_json
 end
 
-# Retrieve Prism scores
-get '/api/cra/get_prism' do
+# Retrieve CRA Partner Insights
+get '/api/cra/get_partner_insights' do
   cra_report_id ||= get_cra_report_id(client, cra_link_token)
   response = get_cra_report(client, user_id, cra_report_id, 'cra_prism')
   pretty_print_response(response.to_h)

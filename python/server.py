@@ -705,8 +705,8 @@ def cra_income_insights():
         'pdf': get_cra_pdf_or_none(['cra_income_insights'])
     })
 
-# Retrieve Prism scores
-@app.route('/api/cra/get_prism', methods=['GET'])
+# Retrieve CRA Partner Insights
+@app.route('/api/cra/get_partner_insights', methods=['GET'])
 def cra_prism():
     response = get_cra_report('cra_prism')
     pretty_print_response(response.dict())

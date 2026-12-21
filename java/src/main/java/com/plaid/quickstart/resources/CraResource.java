@@ -217,10 +217,10 @@ public class CraResource {
     return responseMap;
   }
 
-  // Retrieve Prism scores
+  // Retrieve CRA Partner Insights
   @GET
-  @Path("/get_prism")
-  public CraReportGetResponse getPrism() throws IOException {
+  @Path("/get_partner_insights")
+  public CraReportGetResponse getPartnerInsights() throws IOException {
     return getCraReport(CraReportGetRequestProduct.craPrism(
       CraPrismProduct.builder().version(PRISM_VERSION).build()));
   }

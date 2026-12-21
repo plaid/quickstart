@@ -843,8 +843,8 @@ app.get('/api/cra/get_income_insights', function (request, response, next) {
     .catch(next);
 });
 
-// Retrieve Prism scores
-app.get('/api/cra/get_prism', function (request, response, next) {
+// Retrieve CRA Partner Insights
+app.get('/api/cra/get_partner_insights', function (request, response, next) {
   Promise.resolve()
     .then(async function () {
       const getResponse = await getCraReport(Plaid.Products.CraPrism);

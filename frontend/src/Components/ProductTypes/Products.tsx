@@ -34,8 +34,8 @@ import {
   transformIncomeInsightsData,
   checkReportBaseReportCategories,
   checkReportInsightsCategories,
-  transformPrismData,
-  checkReportPrismCategories
+  transformPartnerInsightsData,
+  checkReportPartnerInsightsCategories
 } from "../../dataUtilities";
 
 const Products = () => {
@@ -205,12 +205,12 @@ const Products = () => {
 
       {products.includes("cra_prism") && (
         <Endpoint
-          endpoint="cra/get_prism"
-          name="CRA Prism"
-          categories={checkReportPrismCategories}
+          endpoint="cra/get_partner_insights"
+          name="CRA Partner Insights"
+          categories={checkReportPartnerInsightsCategories}
           schema="/cra/report/get"
           description="Retrieve cash flow scores from Prism Data"
-          transformData={transformPrismData}
+          transformData={transformPartnerInsightsData}
         />
       )}
     </ProductTypesContainer>

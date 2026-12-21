@@ -221,7 +221,7 @@ For Transactions, you will get the most realistic results using a non-OAuth test
 ### Credit test credentials
 For credit and underwriting products like Assets and Statements, you will get the most realistic results using one of the [credit and underwriting test credentials](https://plaid.com/docs/sandbox/test-credentials/#credit-and-income-testing-credentials), like `user_bank_income` / `{}`.
 
-For Prism, use `user_prism_1` through `user_prism_8` as the username, and any password.
+For Partner Insights, use `user_prism_1` through `user_prism_8` as the username, and any password.
 
 ## Troubleshooting
 
