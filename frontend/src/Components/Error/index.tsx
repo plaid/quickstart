@@ -42,10 +42,13 @@ const Error = (props: Props) => {
   useEffect(() => {
     const errorType = props.error.error_type!;
     const errorPath = errorPaths[errorType];
+    const errorCode = props.error.error_code;
+    const anchor =
+      errorCode && errorCode !== "UNKNOWN" ? `#${errorCode.toLowerCase()}` : "";
 
     setPath(
       errorPath
-        ? `https://plaid.com/docs/errors/${errorPath}/#${props.error.error_code?.toLowerCase()}`
+        ? `https://plaid.com/docs/errors/${errorPath}/${anchor}`
         : "https://plaid.com/docs/errors/"
     );
   }, [props.error]);
