@@ -25,6 +25,13 @@ const errorPaths: { [key: string]: string } = {
   TRANSFER_ERROR: "transfer",
   SIGNAL_ERROR: "signal",
   CHECK_REPORT_ERROR: "plaid-check",
+  CONSUMER_REPORT_ERROR: "plaid-check",
+  CRA_REPORT_ERROR: "plaid-check",
+  CRA_MONITORING_ERROR: "cra-monitoring",
+  INCOME_VERIFICATION_ERROR: "income",
+  PARTNER_ERROR: "partner",
+  TRANSACTION_ERROR: "virtual-account",
+  IDEMPOTENCY_ERROR: "virtual-account",
   TRANSACTIONS_ERROR: "transactions",
   USER_ERROR: "user",
 };
@@ -35,10 +42,13 @@ const Error = (props: Props) => {
   useEffect(() => {
     const errorType = props.error.error_type!;
     const errorPath = errorPaths[errorType];
+    const errorCode = props.error.error_code;
+    const anchor =
+      errorCode && errorCode !== "UNKNOWN" ? `#${errorCode.toLowerCase()}` : "";
 
     setPath(
       errorPath
-        ? `https://plaid.com/docs/errors/${errorPath}/#${props.error.error_code?.toLowerCase()}`
+        ? `https://plaid.com/docs/errors/${errorPath}/${anchor}`
         : "https://plaid.com/docs/errors/"
     );
   }, [props.error]);
