@@ -35,7 +35,7 @@
   width: 100%;
   box-shadow: 0 0.8rem 0.8rem 0 var(--color-shadow);
   margin-top: 2.4rem;
-  border-radius: 1.2rem;
+  border-radius: var(--radius-xl);
 }
 
 .itemAccessRow {

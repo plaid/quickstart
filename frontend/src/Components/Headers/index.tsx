@@ -37,14 +37,14 @@ const Header = () => {
           </p>
           {/* message if backend is not running and there is no link token */}
           {!backend ? (
-            <div className="rounded-[0.8rem] border border-yellow-450 bg-yellow-200 p-[1.6rem]">
+            <div className="callout-warning">
               Unable to fetch link_token: please make sure your backend server
               is running and that your .env file has been configured with your
               <code>PLAID_CLIENT_ID</code> and <code>PLAID_SECRET</code>.
             </div>
           ) : /* message if backend is running and there is no link token */
           linkToken == null && backend ? (
-            <div className="rounded-[0.8rem] border border-yellow-450 bg-yellow-200 p-[1.6rem]">
+            <div className="callout-warning">
               <div>
                 Unable to fetch link_token: please make sure your backend server
                 is running and that your .env file has been configured
@@ -96,7 +96,7 @@ const Header = () => {
           ) : linkToken === "" ? (
             <div className={styles.linkButton}>
               <button
-                className="inline-flex items-center justify-center rounded-[0.8rem] bg-minted-400 px-[2.4rem] py-[1.6rem] text-[1.6rem] font-semibold text-sky-1000 opacity-50 cursor-not-allowed"
+                className="btn-primary px-[2.4rem] py-[1.6rem] text-[1.6rem]"
                 disabled
               >
                 Loading...
@@ -108,7 +108,7 @@ const Header = () => {
             </div>
           )}
           {linkExitError != null && (
-            <div className="rounded-[0.8rem] border border-yellow-450 bg-yellow-200 p-[1.6rem]">
+            <div className="callout-warning">
               <div>
                 Link exited with an error.
               </div>
@@ -173,7 +173,7 @@ const Header = () => {
               <h4 className={styles.subtitle}>
                 Congrats! Your payment is now confirmed.
                 <p />
-                <div className="rounded-[0.8rem] border border-sky-200 bg-sky-100 p-[1.6rem]">
+                <div className="callout">
                   You can see information of all your payments in the{" "}
                   <a
                     href="https://dashboard.plaid.com/activity/payments"
@@ -210,7 +210,7 @@ const Header = () => {
                 </h4>
               ) : (
                 <h4 className={styles.subtitle}>
-                  <div className="rounded-[0.8rem] border border-yellow-450 bg-yellow-200 p-[1.6rem]">
+                  <div className="callout-warning">
                     Unable to create an item. Please check your backend server
                   </div>
                 </h4>

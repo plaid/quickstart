@@ -2,30 +2,25 @@
 
 /*
  * Plaid brand tokens (Brand Style Guide, January 2026). Tailwind's default
- * palette is cleared so brand names like `sky` and `purple` don't merge with
- * Tailwind's own ramps of the same name. `static` emits every variable so the
- * CSS modules can reference them with var().
+ * sky, purple, and yellow ramps are cleared so they don't merge with the brand
+ * ramps of the same name. `static` emits these variables even when no class
+ * uses them, so the CSS modules can reference them with var().
  */
 @theme static {
   --font-sans: "Plaid Sans", Cern, Figtree, Helvetica, Arial, sans-serif;
   --font-mono: Inconsolata, Consolas, Courier, monospace;
 
-  --color-*: initial;
-  --color-white: #ffffff;
+  --color-sky-*: initial;
+  --color-purple-*: initial;
+  --color-yellow-*: initial;
 
-  --color-minted-100: #effffa;
-  --color-minted-200: #d8fef3;
-  --color-minted-300: #b6fbe9;
   --color-minted-400: #42f0cd;
   --color-minted-450: #10d1b7;
-  --color-minted-700: #05565c;
 
   --color-sky-100: #e5fcff;
   --color-sky-200: #ccf8ff;
   --color-sky-400: #51d2fb;
   --color-sky-700: #07578d;
-  --color-sky-800: #043c67;
-  --color-sky-900: #02294b;
   --color-sky-1000: #00172e;
 
   --color-purple-400: #a3a3ff;
@@ -37,6 +32,32 @@
   --color-product-red-400: #ff9999;
 
   --color-shadow: rgba(0, 23, 46, 0.08);
+
+  --radius-sm: 0.4rem;
+  --radius-md: 0.8rem;
+  --radius-xl: 1.2rem;
+}
+
+@layer components {
+  .btn-primary {
+    @apply inline-flex items-center justify-center rounded-md bg-minted-400 font-semibold text-sky-1000 no-underline not-disabled:hover:bg-minted-450 disabled:cursor-not-allowed disabled:opacity-50;
+  }
+
+  .btn-secondary {
+    @apply inline-flex items-center justify-center rounded-md border border-sky-1000 bg-white font-semibold text-sky-1000 hover:bg-sky-100;
+  }
+
+  .callout {
+    @apply rounded-md border border-sky-200 bg-sky-100 p-[1.6rem];
+  }
+
+  .callout-warning {
+    @apply rounded-md border border-yellow-450 bg-yellow-200 p-[1.6rem];
+  }
+
+  .badge {
+    @apply inline-block self-start rounded-sm border px-[0.8rem] py-[0.2rem] font-mono text-[1.4rem] font-semibold leading-normal;
+  }
 }
 
 /*
@@ -64,6 +85,7 @@
     color: var(--color-sky-1000);
     font-size: 1.6rem;
     line-height: 2.4rem;
+    min-width: 56rem;
     border-top: 0.6rem solid transparent;
     border-image: linear-gradient(
         90deg,
@@ -129,7 +151,7 @@
     white-space: pre-wrap;
     word-break: break-word;
     background-color: var(--color-sky-100);
-    border-radius: 0.4rem;
+    border-radius: var(--radius-sm);
     padding: 0.2rem 0.4rem;
     color: var(--color-sky-1000);
   }

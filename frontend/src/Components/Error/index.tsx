@@ -58,7 +58,7 @@ const Error = (props: Props) => {
       <div className={styles.errorTop}></div>
       <div className={styles.errorContainer}>
         <div className={styles.code}>
-          <span className="inline-block self-start rounded-[0.4rem] border border-product-red-400 bg-product-red-200 px-[0.8rem] py-[0.2rem] font-mono text-[1.4rem] font-semibold leading-normal">
+          <span className="badge border-product-red-400 bg-product-red-200">
             {props.error.status_code ? props.error.status_code : "error"}
           </span>
         </div>
@@ -122,7 +122,7 @@ const Error = (props: Props) => {
         )}
         <div className={styles.learnMore}>
           <a
-            className="inline-flex w-full items-center justify-center rounded-[0.8rem] bg-minted-400 px-[1.6rem] py-[0.8rem] text-[1.4rem] font-semibold text-sky-1000 no-underline hover:bg-minted-450"
+            className="btn-primary w-full px-[1.6rem] py-[0.8rem] text-[1.4rem]"
             target="_blank"
             href={path}
           >
