@@ -17,7 +17,7 @@
     "@vitejs/plugin-react": "^6.0.1",
     "plaid": "^53.0.0",
     "typescript": "^7.0.2",
-    "vite": "^8.0.9"
+    "vite": "^8.3.7"
   },
   "scripts": {
     "start": "vite",
