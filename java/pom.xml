@@ -62,6 +62,11 @@
         <artifactId>freemarker</artifactId>
         <version>2.3.35</version>
       </dependency>
+      <dependency>
+        <groupId>com.google.guava</groupId>
+        <artifactId>guava</artifactId>
+        <version>33.7.2-jre</version>
+      </dependency>
       <!-- Pulled in by plaid-java via the abandoned Apache Oltu client -->
       <dependency>
         <groupId>org.json</groupId>
