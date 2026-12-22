@@ -9,7 +9,7 @@
 .title {
   margin-top: 7.2rem;
   margin-bottom: 0;
-  font-weight: 800;
+  font-weight: 600;
   height: 4.8rem;
 }
 
@@ -33,14 +33,14 @@
   flex-direction: column;
   height: auto;
   width: 100%;
-  box-shadow: 0 0.8rem 0.8rem 0 rgba(17, 17, 17, 0.08);
+  box-shadow: 0 0.8rem 0.8rem 0 var(--color-shadow);
   margin-top: 2.4rem;
-  border-radius: 2px;
+  border-radius: 1.2rem;
 }
 
 .itemAccessRow {
   display: flex;
-  border: 1px solid #f6f6f6;
+  border: 1px solid var(--color-sky-200);
   height: 50%;
   margin: 0;
 
@@ -53,14 +53,14 @@
   padding: 1.6rem 2.4rem 1.6rem 4rem;
   flex: 1;
   font-weight: bold;
-  font-family: Inconsolata, Consolas, Courier, monospace;
-  color: #111111;
+  font-family: var(--font-mono);
+  color: var(--color-sky-1000);
 }
 
 .tokenText {
   padding: 1.6rem 2.4rem 1.6rem 0;
   flex: 5;
-  font-family: Inconsolata, Consolas, Courier, monospace;
+  font-family: var(--font-mono);
 }
 
 .requests {

@@ -1,23 +1,46 @@
 @import "tailwindcss";
 
-@theme {
-  --font-sans: Cern, Helvetica, Arial, sans-serif;
+/*
+ * Plaid brand tokens (Brand Style Guide, January 2026). Tailwind's default
+ * palette is cleared so brand names like `sky` and `purple` don't merge with
+ * Tailwind's own ramps of the same name. `static` emits every variable so the
+ * CSS modules can reference them with var().
+ */
+@theme static {
+  --font-sans: "Plaid Sans", Cern, Figtree, Helvetica, Arial, sans-serif;
   --font-mono: Inconsolata, Consolas, Courier, monospace;
-  --color-black-100: #fafafa;
-  --color-black-200: #f6f6f6;
-  --color-black-300: #ededed;
-  --color-black-1000: #111111;
-  --color-red-200: #ffd7dc;
-  --color-red-400: #ffaab9;
-  --color-blue-400: #b1eefc;
-  --color-yellow-200: #fefbb8;
-  --color-yellow-600: #fce76b;
-  --color-gold: #ba7d17;
-  --color-shadow: rgba(17, 17, 17, 0.08);
+
+  --color-*: initial;
+  --color-white: #ffffff;
+
+  --color-minted-100: #effffa;
+  --color-minted-200: #d8fef3;
+  --color-minted-300: #b6fbe9;
+  --color-minted-400: #42f0cd;
+  --color-minted-450: #10d1b7;
+  --color-minted-700: #05565c;
+
+  --color-sky-100: #e5fcff;
+  --color-sky-200: #ccf8ff;
+  --color-sky-400: #51d2fb;
+  --color-sky-700: #07578d;
+  --color-sky-800: #043c67;
+  --color-sky-900: #02294b;
+  --color-sky-1000: #00172e;
+
+  --color-purple-400: #a3a3ff;
+
+  --color-yellow-200: #fff6d8;
+  --color-yellow-450: #ebcb00;
+
+  --color-product-red-200: #ffd9d9;
+  --color-product-red-400: #ff9999;
+
+  --color-shadow: rgba(0, 23, 46, 0.08);
 }
 
 /*
- * Base typography replicating plaid-threads
+ * Base typography
  * $unit = 0.8rem, root font-size = 62.5% (10px base)
  */
 
@@ -38,23 +61,33 @@
 
   body {
     font-family: var(--font-sans);
-    color: var(--color-black-1000);
+    color: var(--color-sky-1000);
     font-size: 1.6rem;
     line-height: 2.4rem;
+    border-top: 0.6rem solid transparent;
+    border-image: linear-gradient(
+        90deg,
+        var(--color-minted-400),
+        var(--color-sky-400),
+        var(--color-purple-400)
+      )
+      1;
   }
 
   h1 {
     font-family: var(--font-sans);
     font-size: 6rem;
-    font-weight: 800;
+    font-weight: 600;
     line-height: 1.2;
+    letter-spacing: -0.2rem;
   }
 
   h2 {
     font-family: var(--font-sans);
     font-size: 3.6rem;
-    font-weight: 800;
+    font-weight: 600;
     line-height: 1.33;
+    letter-spacing: -0.15rem;
   }
 
   h3 {
@@ -62,6 +95,7 @@
     font-size: 3.6rem;
     line-height: 1.33;
     font-weight: normal;
+    letter-spacing: -0.1rem;
   }
 
   h4 {
@@ -69,6 +103,7 @@
     font-size: 2.4rem;
     line-height: 1.33;
     font-weight: normal;
+    letter-spacing: -0.05rem;
   }
 
   h5 {
@@ -84,7 +119,7 @@
   }
 
   a {
-    color: var(--color-black-1000);
+    color: var(--color-sky-700);
     text-decoration: none;
   }
 
@@ -93,9 +128,9 @@
     font-size: 1.4rem;
     white-space: pre-wrap;
     word-break: break-word;
-    background-color: var(--color-black-200);
-    border-radius: 0.2rem;
+    background-color: var(--color-sky-100);
+    border-radius: 0.4rem;
     padding: 0.2rem 0.4rem;
-    color: var(--color-black-1000);
+    color: var(--color-sky-1000);
   }
 }

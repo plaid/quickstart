@@ -103,7 +103,7 @@ const Link = () => {
   return (
     <button
       type="button"
-      className="inline-flex items-center justify-center rounded bg-[var(--color-black-1000)] px-[2.4rem] py-[1.6rem] text-[1.6rem] font-semibold text-white hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed"
+      className="inline-flex items-center justify-center rounded-[0.8rem] bg-minted-400 px-[2.4rem] py-[1.6rem] text-[1.6rem] font-semibold text-sky-1000 hover:bg-minted-450 disabled:opacity-50 disabled:cursor-not-allowed"
       onClick={() => open()}
       disabled={!ready}
     >

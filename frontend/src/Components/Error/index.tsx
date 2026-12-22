@@ -58,7 +58,7 @@ const Error = (props: Props) => {
       <div className={styles.errorTop}></div>
       <div className={styles.errorContainer}>
         <div className={styles.code}>
-          <span className="inline-block self-start rounded-sm border border-[var(--color-red-400)] bg-[var(--color-red-200)] px-[0.8rem] py-[0.2rem] font-mono text-[1.4rem] font-semibold leading-normal">
+          <span className="inline-block self-start rounded-[0.4rem] border border-product-red-400 bg-product-red-200 px-[0.8rem] py-[0.2rem] font-mono text-[1.4rem] font-semibold leading-normal">
             {props.error.status_code ? props.error.status_code : "error"}
           </span>
         </div>
@@ -122,7 +122,7 @@ const Error = (props: Props) => {
         )}
         <div className={styles.learnMore}>
           <a
-            className="inline-flex w-full items-center justify-center rounded bg-[var(--color-black-1000)] px-[1.6rem] py-[0.8rem] text-[1.4rem] font-semibold text-white no-underline hover:opacity-90"
+            className="inline-flex w-full items-center justify-center rounded-[0.8rem] bg-minted-400 px-[1.6rem] py-[0.8rem] text-[1.4rem] font-semibold text-sky-1000 no-underline hover:bg-minted-450"
             target="_blank"
             href={path}
           >
