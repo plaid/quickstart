@@ -57,7 +57,7 @@ const Endpoint = (props: Props) => {
     <>
       <div className={styles.endpointContainer}>
         <div className={styles.post}>
-          <span className="inline-block self-start rounded-sm border border-[var(--color-black-300)] bg-[var(--color-black-200)] px-[0.8rem] py-[0.2rem] font-mono text-[1.4rem] font-semibold leading-normal text-[var(--color-black-1000)]">
+          <span className="badge border-sky-200 bg-sky-100 text-sky-1000">
             POST
           </span>
         </div>
@@ -72,14 +72,14 @@ const Endpoint = (props: Props) => {
         </div>
         <div className={styles.buttonsContainer}>
           <button
-            className={`${styles.sendRequest} inline-flex items-center justify-center rounded border border-[var(--color-black-1000)] bg-white px-[1.6rem] py-[0.8rem] text-[1.4rem] font-semibold text-[var(--color-black-1000)] hover:bg-[var(--color-black-100)]`}
+            className={`${styles.sendRequest} btn-secondary px-[1.6rem] py-[0.8rem] text-[1.4rem]`}
             onClick={getData}
           >
             {isLoading ? "Loading..." : `Send request`}
           </button>
           {pdf != null && (
             <a
-              className={`${styles.pdf} inline-flex items-center justify-center rounded bg-[var(--color-black-1000)] px-[1.6rem] py-[0.8rem] text-[1.4rem] font-semibold text-white no-underline hover:opacity-90`}
+              className={`${styles.pdf} btn-primary px-[1.6rem] py-[0.8rem] text-[1.4rem]`}
               href={`data:application/pdf;base64,${pdf}`}
               download={getPdfName()}
             >

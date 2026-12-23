@@ -11,8 +11,8 @@
 }
 
 .headerField {
-  border-top: 1px solid #f6f6f6;
-  border-bottom: 1px solid #111111;
+  border-top: 1px solid var(--color-sky-200);
+  border-bottom: 1px solid var(--color-sky-1000);
   padding-top: 1.2rem;
   padding-bottom: 0.8rem;
   padding-left: 0.8rem;
@@ -33,7 +33,7 @@
 .dataField {
   text-align: left;
   overflow-wrap: break-word;
-  border-top: 1px solid #f6f6f6;
+  border-top: 1px solid var(--color-sky-200);
   max-width: 20rem;
   vertical-align: top;
   padding-top: 1.6rem;
