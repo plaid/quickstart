@@ -1,5 +1,13 @@
 'use strict';
 
+// Read env vars from .env. Variables already set in the shell take precedence,
+// and a missing .env is fine if they're all set there.
+try {
+  process.loadEnvFile(require('path').join(__dirname, '.env'));
+} catch (error) {
+  if (error.code !== 'ENOENT') throw error;
+}
+
 const { PlaidClient, PlaidEnvironment, Plaid } = require('plaid');
 const util = require('util');
 const { randomUUID: uuidv4 } = require('crypto');

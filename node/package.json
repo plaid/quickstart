@@ -4,13 +4,16 @@
   "description": "A sample app and accompanying walkthrough for the Plaid API.",
   "main": "index.js",
   "scripts": {
-    "start": "node --env-file=.env index.js",
-    "watch": "node --env-file=.env --watch index.js",
+    "start": "node index.js",
+    "watch": "node --watch index.js",
     "test": "echo \"Error: no test specified\" && exit 1"
   },
   "author": "developers@plaid.com",
   "repository": "https://github.com/plaid/quickstart",
   "license": "ISC",
+  "engines": {
+    "node": ">=24"
+  },
   "dependencies": {
     "cors": "^2.8.6",
     "express": "^5.2.1",
