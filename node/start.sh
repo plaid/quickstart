@@ -1,3 +1,3 @@
 #!/usr/bin/env bash
 
-node index.js 
+node --env-file=.env index.js

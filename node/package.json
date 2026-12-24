@@ -4,8 +4,8 @@
   "description": "A sample app and accompanying walkthrough for the Plaid API.",
   "main": "index.js",
   "scripts": {
-    "start": "node index.js",
-    "watch": "nodemon index.js",
+    "start": "node --env-file=.env index.js",
+    "watch": "node --env-file=.env --watch index.js",
     "test": "echo \"Error: no test specified\" && exit 1"
   },
   "author": "developers@plaid.com",
@@ -13,15 +13,8 @@
   "license": "ISC",
   "dependencies": {
     "cors": "^2.8.6",
-    "dotenv": "^17.4.2",
     "express": "^5.2.1",
     "moment": "^2.30.1",
-    "nodemon": "^3.1.14",
     "plaid": "^53.0.0"
-  },
-  "overrides": {
-    "nodemon": {
-      "minimatch": "^11.0.8"
-    }
   }
 }
