@@ -1,19 +1,25 @@
-'use strict';
+import { randomUUID as uuidv4 } from 'node:crypto';
+import path from 'node:path';
+import util from 'node:util';
+import cors from 'cors';
+import express from 'express';
+import { PlaidClient, PlaidEnvironment, Plaid } from 'plaid';
 
 // Read env vars from .env. Variables already set in the shell take precedence,
 // and a missing .env is fine if they're all set there.
 try {
-  process.loadEnvFile(require('path').join(__dirname, '.env'));
+  process.loadEnvFile(path.join(import.meta.dirname, '.env'));
 } catch (error) {
   if (error.code !== 'ENOENT') throw error;
 }
 
-const { PlaidClient, PlaidEnvironment, Plaid } = require('plaid');
-const util = require('util');
-const { randomUUID: uuidv4 } = require('crypto');
-const express = require('express');
-const moment = require('moment');
-const cors = require('cors');
+// A local date as YYYY-MM-DD, the format Plaid's date parameters use.
+const formatDaysAgo = (daysAgo) => {
+  const date = new Date();
+  date.setDate(date.getDate() - daysAgo);
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+};
 
 const APP_PORT = process.env.APP_PORT || 8000;
 const PLAID_CLIENT_ID = process.env.PLAID_CLIENT_ID;
@@ -137,8 +143,8 @@ app.post('/api/create_link_token', async function (request, response) {
   }
   if (PLAID_PRODUCTS.includes(Plaid.Products.Statements)) {
     const statementConfig = {
-      end_date: moment().format('YYYY-MM-DD'),
-      start_date: moment().subtract(30, 'days').format('YYYY-MM-DD'),
+      end_date: formatDaysAgo(0),
+      start_date: formatDaysAgo(30),
     }
     configs.statements = statementConfig;
   }
@@ -372,8 +378,8 @@ app.get('/api/transactions', async function (request, response) {
 // Retrieve Investment Transactions for an Item
 // https://plaid.com/docs/#investments
 app.get('/api/investments_transactions', async function (request, response) {
-  const startDate = moment().subtract(30, 'days').format('YYYY-MM-DD');
-  const endDate = moment().format('YYYY-MM-DD');
+  const startDate = formatDaysAgo(30);
+  const endDate = formatDaysAgo(0);
   const configs = {
     access_token: ACCESS_TOKEN,
     start_date: startDate,

@@ -2,6 +2,7 @@
   "name": "plaid-node-walkthrough",
   "version": "0.1.0",
   "description": "A sample app and accompanying walkthrough for the Plaid API.",
+  "type": "module",
   "main": "index.js",
   "scripts": {
     "start": "node index.js",
@@ -17,7 +18,6 @@
   "dependencies": {
     "cors": "^2.8.6",
     "express": "^5.2.1",
-    "moment": "^2.30.1",
     "plaid": "^53.0.0"
   }
 }
