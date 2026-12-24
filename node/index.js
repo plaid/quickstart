@@ -1,7 +1,13 @@
 'use strict';
 
-// read env vars from .env file
-require('dotenv').config();
+// Read env vars from .env. Variables already set in the shell take precedence,
+// and a missing .env is fine if they're all set there.
+try {
+  process.loadEnvFile(require('path').join(__dirname, '.env'));
+} catch (error) {
+  if (error.code !== 'ENOENT') throw error;
+}
+
 const { PlaidClient, PlaidEnvironment, Plaid } = require('plaid');
 const util = require('util');
 const { randomUUID: uuidv4 } = require('crypto');
@@ -100,7 +106,7 @@ app.use(
 app.use(express.json());
 app.use(cors());
 
-app.post('/api/info', function (request, response, next) {
+app.post('/api/info', function (request, response) {
   response.json({
     item_id: ITEM_ID,
     access_token: ACCESS_TOKEN,
@@ -110,104 +116,97 @@ app.post('/api/info', function (request, response, next) {
 
 // Create a link token with configs which we can then use to initialize Plaid Link client-side.
 // See https://plaid.com/docs/#create-link-token
-app.post('/api/create_link_token', function (request, response, next) {
-  Promise.resolve()
-    .then(async function () {
-      const configs = {
-        user: {
-          // This should correspond to a unique id for the current user.
-          client_user_id: 'user-id',
-        },
-        client_name: 'Plaid Quickstart',
-        products: PLAID_PRODUCTS,
-        country_codes: PLAID_COUNTRY_CODES,
-        language: 'en',
-      };
+app.post('/api/create_link_token', async function (request, response) {
+  const configs = {
+    user: {
+      // This should correspond to a unique id for the current user.
+      client_user_id: 'user-id',
+    },
+    client_name: 'Plaid Quickstart',
+    products: PLAID_PRODUCTS,
+    country_codes: PLAID_COUNTRY_CODES,
+    language: 'en',
+  };
 
-      if (PLAID_REDIRECT_URI !== '') {
-        configs.redirect_uri = PLAID_REDIRECT_URI;
-      }
+  if (PLAID_REDIRECT_URI !== '') {
+    configs.redirect_uri = PLAID_REDIRECT_URI;
+  }
 
-      if (PLAID_ANDROID_PACKAGE_NAME !== '') {
-        configs.android_package_name = PLAID_ANDROID_PACKAGE_NAME;
-      }
-      if (PLAID_PRODUCTS.includes(Plaid.Products.Statements)) {
-        const statementConfig = {
-          end_date: moment().format('YYYY-MM-DD'),
-          start_date: moment().subtract(30, 'days').format('YYYY-MM-DD'),
-        }
-        configs.statements = statementConfig;
-      }
+  if (PLAID_ANDROID_PACKAGE_NAME !== '') {
+    configs.android_package_name = PLAID_ANDROID_PACKAGE_NAME;
+  }
+  if (PLAID_PRODUCTS.includes(Plaid.Products.Statements)) {
+    const statementConfig = {
+      end_date: moment().format('YYYY-MM-DD'),
+      start_date: moment().subtract(30, 'days').format('YYYY-MM-DD'),
+    }
+    configs.statements = statementConfig;
+  }
 
-      if (PLAID_PRODUCTS.some(product => product.startsWith("cra_"))) {
-        configs.user_id = USER_ID;
-        delete configs.user;
-        configs.consumer_report_permissible_purpose = CRA_REPORT_SETTINGS.consumer_report_permissible_purpose;
-        // Plaid Check generates this report when the user finishes Link.
-        configs.cra_report_parameter = {
-          scope: CRA_REPORT_SETTINGS.scope,
-          decision_stage: CRA_REPORT_SETTINGS.decision_stage,
-          days_requested: CRA_DAYS_REQUESTED,
-          products: PLAID_PRODUCTS.filter(product => CRA_PRODUCTS[product]).map(product => CRA_PRODUCTS[product]),
-        };
-      }
-      const createTokenResponse = await client.link.createToken(configs);
-      prettyPrintResponse(createTokenResponse);
-      if (configs.cra_report_parameter) {
-        CRA_LINK_TOKEN = createTokenResponse.link_token;
-        CRA_REPORT_ID = null;
-      }
-      response.json(createTokenResponse);
-    })
-    .catch(next);
+  if (PLAID_PRODUCTS.some(product => product.startsWith("cra_"))) {
+    configs.user_id = USER_ID;
+    delete configs.user;
+    configs.consumer_report_permissible_purpose = CRA_REPORT_SETTINGS.consumer_report_permissible_purpose;
+    // Plaid Check generates this report when the user finishes Link.
+    configs.cra_report_parameter = {
+      scope: CRA_REPORT_SETTINGS.scope,
+      decision_stage: CRA_REPORT_SETTINGS.decision_stage,
+      days_requested: CRA_DAYS_REQUESTED,
+      products: PLAID_PRODUCTS.filter(product => CRA_PRODUCTS[product]).map(product => CRA_PRODUCTS[product]),
+    };
+  }
+  const createTokenResponse = await client.link.createToken(configs);
+  prettyPrintResponse(createTokenResponse);
+  if (configs.cra_report_parameter) {
+    CRA_LINK_TOKEN = createTokenResponse.link_token;
+    CRA_REPORT_ID = null;
+  }
+  response.json(createTokenResponse);
 });
 
 // Create a user which can be used for Plaid Check, Income, or Multi-Item link flows
 // https://plaid.com/docs/api/users/#usercreate
-app.post('/api/create_user_token', function (request, response, next) {
-  Promise.resolve()
-    .then(async function () {
+app.post('/api/create_user_token', async function (request, response) {
 
-      const userRequest = {
-        // Typically this will be a user ID number from your application.
-        client_user_id: 'user_' + uuidv4(),
-        // with_upgraded_user is only needed by clients on the legacy User APIs.
-        // It's set here so the sample works for every client, and the
-        // /cra/report/* endpoints accept only the user_id it returns.
-        with_upgraded_user: true,
-      }
+  const userRequest = {
+    // Typically this will be a user ID number from your application.
+    client_user_id: 'user_' + uuidv4(),
+    // with_upgraded_user is only needed by clients on the legacy User APIs.
+    // It's set here so the sample works for every client, and the
+    // /cra/report/* endpoints accept only the user_id it returns.
+    with_upgraded_user: true,
+  }
 
-      if (PLAID_PRODUCTS.some(product => product.startsWith("cra_"))) {
-        userRequest.identity = {
-          name: {
-            given_name: 'Harry',
-            family_name: 'Potter'
-          },
-          date_of_birth: '1980-07-31',
-          phone_numbers: [{
-            data: '+16174567890',
-            primary: true
-          }],
-          emails: [{
-            data: 'harrypotter@example.com',
-            primary: true
-          }],
-          addresses: [{
-            street_1: '4 Privet Drive',
-            city: 'New York',
-            region: 'NY',
-            postal_code: '11111',
-            country: 'US',
-            primary: true
-          }]
-        }
-      }
+  if (PLAID_PRODUCTS.some(product => product.startsWith("cra_"))) {
+    userRequest.identity = {
+      name: {
+        given_name: 'Harry',
+        family_name: 'Potter'
+      },
+      date_of_birth: '1980-07-31',
+      phone_numbers: [{
+        data: '+16174567890',
+        primary: true
+      }],
+      emails: [{
+        data: 'harrypotter@example.com',
+        primary: true
+      }],
+      addresses: [{
+        street_1: '4 Privet Drive',
+        city: 'New York',
+        region: 'NY',
+        postal_code: '11111',
+        country: 'US',
+        primary: true
+      }]
+    }
+  }
 
-      const user = await client.user.create(userRequest);
-      USER_ID = user.user_id;
-      CRA_LEGACY_REPORT_REQUESTED = false;
-      response.json(user);
-    }).catch(next);
+  const user = await client.user.create(userRequest);
+  USER_ID = user.user_id;
+  CRA_LEGACY_REPORT_REQUESTED = false;
+  response.json(user);
 });
 
 
@@ -239,367 +238,311 @@ async function createPaymentUserId() {
 // - https://plaid.com/docs/#payment-initiation-create-link-token-request
 app.post(
   '/api/create_link_token_for_payment',
-  function (request, response, next) {
-    Promise.resolve()
-      .then(async function () {
-        const userId = await createPaymentUserId();
+  async function (request, response) {
+    const userId = await createPaymentUserId();
 
-        const createRecipientResponse =
-          await client.paymentInitiation.createRecipient({
-            name: 'Harry Potter',
-            iban: 'GB33BUKB20201555555555',
-            address: {
-              street: ['4 Privet Drive'],
-              city: 'Little Whinging',
-              postal_code: '11111',
-              country: 'GB',
-            },
-          });
-        const recipientId = createRecipientResponse.recipient_id;
-        prettyPrintResponse(createRecipientResponse);
+    const createRecipientResponse =
+      await client.paymentInitiation.createRecipient({
+        name: 'Harry Potter',
+        iban: 'GB33BUKB20201555555555',
+        address: {
+          street: ['4 Privet Drive'],
+          city: 'Little Whinging',
+          postal_code: '11111',
+          country: 'GB',
+        },
+      });
+    const recipientId = createRecipientResponse.recipient_id;
+    prettyPrintResponse(createRecipientResponse);
 
-        const createPaymentResponse =
-          await client.paymentInitiation.createPayment({
-            recipient_id: recipientId,
-            user_id: userId,
-            reference: 'paymentRef',
-            amount: {
-              value: 1.23,
-              currency: 'GBP',
-            },
-          });
-        prettyPrintResponse(createPaymentResponse);
-        const paymentId = createPaymentResponse.payment_id;
+    const createPaymentResponse =
+      await client.paymentInitiation.createPayment({
+        recipient_id: recipientId,
+        user_id: userId,
+        reference: 'paymentRef',
+        amount: {
+          value: 1.23,
+          currency: 'GBP',
+        },
+      });
+    prettyPrintResponse(createPaymentResponse);
+    const paymentId = createPaymentResponse.payment_id;
 
-        // We store the payment_id in memory for demo purposes - in production, store it in a secure
-        // persistent data store along with the Payment metadata, such as userId.
-        PAYMENT_ID = paymentId;
+    // We store the payment_id in memory for demo purposes - in production, store it in a secure
+    // persistent data store along with the Payment metadata, such as userId.
+    PAYMENT_ID = paymentId;
 
-        const configs = {
-          client_name: 'Plaid Quickstart',
-          user_id: userId,
-          // Institutions from all listed countries will be shown.
-          country_codes: PLAID_COUNTRY_CODES,
-          language: 'en',
-          // The 'payment_initiation' product has to be the only element in the 'products' list.
-          products: [Plaid.Products.PaymentInitiation],
-          payment_initiation: {
-            payment_id: paymentId,
-          },
-        };
-        if (PLAID_REDIRECT_URI !== '') {
-          configs.redirect_uri = PLAID_REDIRECT_URI;
-        }
-        const createTokenResponse = await client.link.createToken(configs);
-        prettyPrintResponse(createTokenResponse);
-        response.json(createTokenResponse);
-      })
-      .catch(next);
+    const configs = {
+      client_name: 'Plaid Quickstart',
+      user_id: userId,
+      // Institutions from all listed countries will be shown.
+      country_codes: PLAID_COUNTRY_CODES,
+      language: 'en',
+      // The 'payment_initiation' product has to be the only element in the 'products' list.
+      products: [Plaid.Products.PaymentInitiation],
+      payment_initiation: {
+        payment_id: paymentId,
+      },
+    };
+    if (PLAID_REDIRECT_URI !== '') {
+      configs.redirect_uri = PLAID_REDIRECT_URI;
+    }
+    const createTokenResponse = await client.link.createToken(configs);
+    prettyPrintResponse(createTokenResponse);
+    response.json(createTokenResponse);
   },
 );
 
 // Exchange token flow - exchange a Link public_token for
 // an API access_token
 // https://plaid.com/docs/#exchange-token-flow
-app.post('/api/set_access_token', function (request, response, next) {
+app.post('/api/set_access_token', async function (request, response) {
   PUBLIC_TOKEN = request.body.public_token;
-  Promise.resolve()
-    .then(async function () {
-      const tokenResponse = await client.item.exchangePublicToken({
-        public_token: PUBLIC_TOKEN,
-      });
-      prettyPrintResponse(tokenResponse);
-      ACCESS_TOKEN = tokenResponse.access_token;
-      ITEM_ID = tokenResponse.item_id;
-      response.json({
-        // the 'access_token' is a private token, DO NOT pass this token to the frontend in your production environment
-        access_token: ACCESS_TOKEN,
-        item_id: ITEM_ID,
-        error: null,
-      });
-    })
-    .catch(next);
+  const tokenResponse = await client.item.exchangePublicToken({
+    public_token: PUBLIC_TOKEN,
+  });
+  prettyPrintResponse(tokenResponse);
+  ACCESS_TOKEN = tokenResponse.access_token;
+  ITEM_ID = tokenResponse.item_id;
+  response.json({
+    // the 'access_token' is a private token, DO NOT pass this token to the frontend in your production environment
+    access_token: ACCESS_TOKEN,
+    item_id: ITEM_ID,
+    error: null,
+  });
 });
 
 // Retrieve ACH or ETF Auth data for an Item's accounts
 // https://plaid.com/docs/#auth
-app.get('/api/auth', function (request, response, next) {
-  Promise.resolve()
-    .then(async function () {
-      const authResponse = await client.auth.get({
-        access_token: ACCESS_TOKEN,
-      });
-      prettyPrintResponse(authResponse);
-      response.json(authResponse);
-    })
-    .catch(next);
+app.get('/api/auth', async function (request, response) {
+  const authResponse = await client.auth.get({
+    access_token: ACCESS_TOKEN,
+  });
+  prettyPrintResponse(authResponse);
+  response.json(authResponse);
 });
 
 // Retrieve Transactions for an Item
 // https://plaid.com/docs/#transactions
-app.get('/api/transactions', function (request, response, next) {
-  Promise.resolve()
-    .then(async function () {
-      // Set cursor to empty to receive all historical updates
-      let cursor = null;
+app.get('/api/transactions', async function (request, response) {
+  // Set cursor to empty to receive all historical updates
+  let cursor = null;
 
-      // New transaction updates since "cursor"
-      let added = [];
-      let modified = [];
-      // Removed transaction ids
-      let removed = [];
-      let hasMore = true;
-      // Iterate through each page of new transaction updates for item
-      while (hasMore) {
-        const request = {
-          access_token: ACCESS_TOKEN,
-          cursor: cursor,
-        };
-        const response = await client.transactions.sync(request)
-        const data = response;
+  // New transaction updates since "cursor"
+  let added = [];
+  let modified = [];
+  // Removed transaction ids
+  let removed = [];
+  let hasMore = true;
+  // Iterate through each page of new transaction updates for item
+  while (hasMore) {
+    const request = {
+      access_token: ACCESS_TOKEN,
+      cursor: cursor,
+    };
+    const response = await client.transactions.sync(request)
+    const data = response;
 
-        // If no transactions are available yet, wait and poll the endpoint.
-        // Normally, we would listen for a webhook, but the Quickstart doesn't
-        // support webhooks. For a webhook example, see
-        // https://github.com/plaid/tutorial-resources or
-        // https://github.com/plaid/pattern
-        cursor = data.next_cursor;
-        if (cursor === "") {
-          await sleep(2000);
-          continue;
-        }
+    // If no transactions are available yet, wait and poll the endpoint.
+    // Normally, we would listen for a webhook, but the Quickstart doesn't
+    // support webhooks. For a webhook example, see
+    // https://github.com/plaid/tutorial-resources or
+    // https://github.com/plaid/pattern
+    cursor = data.next_cursor;
+    if (cursor === "") {
+      await sleep(2000);
+      continue;
+    }
 
-        // Add this page of results
-        added = added.concat(data.added);
-        modified = modified.concat(data.modified);
-        removed = removed.concat(data.removed);
-        hasMore = data.has_more;
+    // Add this page of results
+    added = added.concat(data.added);
+    modified = modified.concat(data.modified);
+    removed = removed.concat(data.removed);
+    hasMore = data.has_more;
 
-        prettyPrintResponse(response);
-      }
+    prettyPrintResponse(response);
+  }
 
-      const compareTxnsByDateAscending = (a, b) => (a.date > b.date) - (a.date < b.date);
-      // Return the 8 most recent transactions
-      const recently_added = [...added].sort(compareTxnsByDateAscending).slice(-8);
-      response.json({ latest_transactions: recently_added });
-    })
-    .catch(next);
+  const compareTxnsByDateAscending = (a, b) => (a.date > b.date) - (a.date < b.date);
+  // Return the 8 most recent transactions
+  const recently_added = [...added].sort(compareTxnsByDateAscending).slice(-8);
+  response.json({ latest_transactions: recently_added });
 });
 
 // Retrieve Investment Transactions for an Item
 // https://plaid.com/docs/#investments
-app.get('/api/investments_transactions', function (request, response, next) {
-  Promise.resolve()
-    .then(async function () {
-      const startDate = moment().subtract(30, 'days').format('YYYY-MM-DD');
-      const endDate = moment().format('YYYY-MM-DD');
-      const configs = {
-        access_token: ACCESS_TOKEN,
-        start_date: startDate,
-        end_date: endDate,
-      };
-      const investmentTransactionsResponse =
-        (await client.investments.getTransactions(configs)).response;
-      prettyPrintResponse(investmentTransactionsResponse);
-      response.json({
-        error: null,
-        investments_transactions: investmentTransactionsResponse,
-      });
-    })
-    .catch(next);
+app.get('/api/investments_transactions', async function (request, response) {
+  const startDate = moment().subtract(30, 'days').format('YYYY-MM-DD');
+  const endDate = moment().format('YYYY-MM-DD');
+  const configs = {
+    access_token: ACCESS_TOKEN,
+    start_date: startDate,
+    end_date: endDate,
+  };
+  const investmentTransactionsResponse =
+    (await client.investments.getTransactions(configs)).response;
+  prettyPrintResponse(investmentTransactionsResponse);
+  response.json({
+    error: null,
+    investments_transactions: investmentTransactionsResponse,
+  });
 });
 
 // Retrieve Identity for an Item
 // https://plaid.com/docs/#identity
-app.get('/api/identity', function (request, response, next) {
-  Promise.resolve()
-    .then(async function () {
-      const identityResponse = await client.identity.get({
-        access_token: ACCESS_TOKEN,
-      });
-      prettyPrintResponse(identityResponse);
-      response.json({ identity: identityResponse.accounts });
-    })
-    .catch(next);
+app.get('/api/identity', async function (request, response) {
+  const identityResponse = await client.identity.get({
+    access_token: ACCESS_TOKEN,
+  });
+  prettyPrintResponse(identityResponse);
+  response.json({ identity: identityResponse.accounts });
 });
 
 // Retrieve real-time Balances for each of an Item's accounts
 // https://plaid.com/docs/#balance
-app.get('/api/balance', function (request, response, next) {
-  Promise.resolve()
-    .then(async function () {
-      const balanceResponse = await client.accounts.getBalance({
-        access_token: ACCESS_TOKEN,
-      });
-      prettyPrintResponse(balanceResponse);
-      response.json({ accounts: balanceResponse.accounts });
-    })
-    .catch(next);
+app.get('/api/balance', async function (request, response) {
+  const balanceResponse = await client.accounts.getBalance({
+    access_token: ACCESS_TOKEN,
+  });
+  prettyPrintResponse(balanceResponse);
+  response.json({ accounts: balanceResponse.accounts });
 });
 
 // Retrieve Holdings for an Item
 // https://plaid.com/docs/#investments
-app.get('/api/holdings', function (request, response, next) {
-  Promise.resolve()
-    .then(async function () {
-      const holdingsResponse = await client.investments.getHoldings({
-        access_token: ACCESS_TOKEN,
-      });
-      prettyPrintResponse(holdingsResponse);
-      response.json({ error: null, holdings: holdingsResponse });
-    })
-    .catch(next);
+app.get('/api/holdings', async function (request, response) {
+  const holdingsResponse = await client.investments.getHoldings({
+    access_token: ACCESS_TOKEN,
+  });
+  prettyPrintResponse(holdingsResponse);
+  response.json({ error: null, holdings: holdingsResponse });
 });
 
 // Retrieve Liabilities for an Item
 // https://plaid.com/docs/#liabilities
-app.get('/api/liabilities', function (request, response, next) {
-  Promise.resolve()
-    .then(async function () {
-      const liabilitiesResponse = await client.liabilities.get({
-        access_token: ACCESS_TOKEN,
-      });
-      prettyPrintResponse(liabilitiesResponse);
-      response.json({ error: null, liabilities: liabilitiesResponse });
-    })
-    .catch(next);
+app.get('/api/liabilities', async function (request, response) {
+  const liabilitiesResponse = await client.liabilities.get({
+    access_token: ACCESS_TOKEN,
+  });
+  prettyPrintResponse(liabilitiesResponse);
+  response.json({ error: null, liabilities: liabilitiesResponse });
 });
 
 // Retrieve information about an Item
 // https://plaid.com/docs/#retrieve-item
-app.get('/api/item', function (request, response, next) {
-  Promise.resolve()
-    .then(async function () {
-      // Pull the Item - this includes information about available products,
-      // billed products, webhook information, and more.
-      const itemResponse = await client.item.get({
-        access_token: ACCESS_TOKEN,
-      });
-      // Also pull information about the institution
-      const configs = {
-        institution_id: itemResponse.item.institution_id,
-        country_codes: PLAID_COUNTRY_CODES,
-      };
-      const instResponse = await client.institutions.getById(configs);
-      prettyPrintResponse(itemResponse);
-      response.json({
-        item: itemResponse.item,
-        institution: instResponse.institution,
-      });
-    })
-    .catch(next);
+app.get('/api/item', async function (request, response) {
+  // Pull the Item - this includes information about available products,
+  // billed products, webhook information, and more.
+  const itemResponse = await client.item.get({
+    access_token: ACCESS_TOKEN,
+  });
+  // Also pull information about the institution
+  const configs = {
+    institution_id: itemResponse.item.institution_id,
+    country_codes: PLAID_COUNTRY_CODES,
+  };
+  const instResponse = await client.institutions.getById(configs);
+  prettyPrintResponse(itemResponse);
+  response.json({
+    item: itemResponse.item,
+    institution: instResponse.institution,
+  });
 });
 
 // Retrieve an Item's accounts
 // https://plaid.com/docs/#accounts
-app.get('/api/accounts', function (request, response, next) {
-  Promise.resolve()
-    .then(async function () {
-      const accountsResponse = await client.accounts.get({
-        access_token: ACCESS_TOKEN,
-      });
-      prettyPrintResponse(accountsResponse);
-      response.json(accountsResponse);
-    })
-    .catch(next);
+app.get('/api/accounts', async function (request, response) {
+  const accountsResponse = await client.accounts.get({
+    access_token: ACCESS_TOKEN,
+  });
+  prettyPrintResponse(accountsResponse);
+  response.json(accountsResponse);
 });
 
 // Create and then retrieve an Asset Report for one or more Items. Note that an
 // Asset Report can contain up to 100 items, but for simplicity we're only
 // including one Item here.
 // https://plaid.com/docs/#assets
-app.get('/api/assets', function (request, response, next) {
-  Promise.resolve()
-    .then(async function () {
-      // You can specify up to two years of transaction history for an Asset
-      // Report.
-      const daysRequested = 10;
+app.get('/api/assets', async function (request, response) {
+  // You can specify up to two years of transaction history for an Asset
+  // Report.
+  const daysRequested = 10;
 
-      // The `options` object allows you to specify a webhook for Asset Report
-      // generation, as well as information that you want included in the Asset
-      // Report. All fields are optional.
-      const options = {
-        client_report_id: 'Custom Report ID #123',
-        // webhook: 'https://your-domain.tld/plaid-webhook',
-        user: {
-          client_user_id: 'Custom User ID #456',
-          first_name: 'Alice',
-          middle_name: 'Bobcat',
-          last_name: 'Cranberry',
-          ssn: '123-45-6789',
-          phone_number: '555-123-4567',
-          email: 'alice@example.com',
-        },
-      };
-      const configs = {
-        access_tokens: [ACCESS_TOKEN],
-        days_requested: daysRequested,
-        options,
-      };
-      const assetReportCreateResponse = await client.assetReport.create(configs);
-      prettyPrintResponse(assetReportCreateResponse);
-      const assetReportToken =
-        assetReportCreateResponse.asset_report_token;
-      const getResponse = await getAssetReportWithRetries(
-        client,
-        assetReportToken,
-      );
-      const pdfRequest = {
-        asset_report_token: assetReportToken,
-      };
+  // The `options` object allows you to specify a webhook for Asset Report
+  // generation, as well as information that you want included in the Asset
+  // Report. All fields are optional.
+  const options = {
+    client_report_id: 'Custom Report ID #123',
+    // webhook: 'https://your-domain.tld/plaid-webhook',
+    user: {
+      client_user_id: 'Custom User ID #456',
+      first_name: 'Alice',
+      middle_name: 'Bobcat',
+      last_name: 'Cranberry',
+      ssn: '123-45-6789',
+      phone_number: '555-123-4567',
+      email: 'alice@example.com',
+    },
+  };
+  const configs = {
+    access_tokens: [ACCESS_TOKEN],
+    days_requested: daysRequested,
+    options,
+  };
+  const assetReportCreateResponse = await client.assetReport.create(configs);
+  prettyPrintResponse(assetReportCreateResponse);
+  const assetReportToken =
+    assetReportCreateResponse.asset_report_token;
+  const getResponse = await getAssetReportWithRetries(
+    client,
+    assetReportToken,
+  );
+  const pdfRequest = {
+    asset_report_token: assetReportToken,
+  };
 
-      const pdfResponse = await client.assetReport.getPdf(pdfRequest);
-      const pdf = Buffer.from(await pdfResponse.arrayBuffer());
-      prettyPrintResponse(getResponse);
-      prettyPrintResponse(pdf);
-      response.json({
-        json: getResponse.report,
-        pdf: pdf.toString('base64'),
-      });
-    })
-    .catch(next);
+  const pdfResponse = await client.assetReport.getPdf(pdfRequest);
+  const pdf = Buffer.from(await pdfResponse.arrayBuffer());
+  prettyPrintResponse(getResponse);
+  prettyPrintResponse(pdf);
+  response.json({
+    json: getResponse.report,
+    pdf: pdf.toString('base64'),
+  });
 });
 
-app.get('/api/statements', function (request, response, next) {
-  Promise.resolve()
-    .then(async function () {
-      const statementsListResponse = await client.statements.list({ access_token: ACCESS_TOKEN });
-      prettyPrintResponse(statementsListResponse);
-      const accountWithStatement = statementsListResponse.accounts.find(
-        (account) => account.statements.length > 0
-      );
-      if (!accountWithStatement) {
-        response.json({ json: statementsListResponse, pdf: null });
-        return;
-      }
-      const pdfRequest = {
-        access_token: ACCESS_TOKEN,
-        statement_id: accountWithStatement.statements[0].statement_id
-      };
+app.get('/api/statements', async function (request, response) {
+  const statementsListResponse = await client.statements.list({ access_token: ACCESS_TOKEN });
+  prettyPrintResponse(statementsListResponse);
+  const accountWithStatement = statementsListResponse.accounts.find(
+    (account) => account.statements.length > 0
+  );
+  if (!accountWithStatement) {
+    response.json({ json: statementsListResponse, pdf: null });
+    return;
+  }
+  const pdfRequest = {
+    access_token: ACCESS_TOKEN,
+    statement_id: accountWithStatement.statements[0].statement_id
+  };
 
-      const statementsDownloadResponse = await client.statements.download(pdfRequest);
-      const pdf = Buffer.from(await statementsDownloadResponse.arrayBuffer());
-      prettyPrintResponse(pdf);
-      response.json({
-        json: statementsListResponse,
-        pdf: pdf.toString('base64'),
-      });
-    })
-    .catch(next);
+  const statementsDownloadResponse = await client.statements.download(pdfRequest);
+  const pdf = Buffer.from(await statementsDownloadResponse.arrayBuffer());
+  prettyPrintResponse(pdf);
+  response.json({
+    json: statementsListResponse,
+    pdf: pdf.toString('base64'),
+  });
 });
 
 // This functionality is only relevant for the UK/EU Payment Initiation product.
 // Retrieve Payment for a specified Payment ID
-app.get('/api/payment', function (request, response, next) {
-  Promise.resolve()
-    .then(async function () {
-      const paymentGetResponse = await client.paymentInitiation.getPayment({
-        payment_id: PAYMENT_ID,
-      });
-      prettyPrintResponse(paymentGetResponse);
-      response.json({ error: null, payment: paymentGetResponse });
-    })
-    .catch(next);
+app.get('/api/payment', async function (request, response) {
+  const paymentGetResponse = await client.paymentInitiation.getPayment({
+    payment_id: PAYMENT_ID,
+  });
+  prettyPrintResponse(paymentGetResponse);
+  response.json({ error: null, payment: paymentGetResponse });
 });
 
 const server = app.listen(APP_PORT, function () {
@@ -644,89 +587,77 @@ const formatError = (error) => {
   };
 };
 
-app.get('/api/transfer_authorize', function (request, response, next) {
-  Promise.resolve()
-    .then(async function () {
-      const accountsResponse = await client.accounts.get({
-        access_token: ACCESS_TOKEN,
-      });
-      ACCOUNT_ID = accountsResponse.accounts[0].account_id;
+app.get('/api/transfer_authorize', async function (request, response) {
+  const accountsResponse = await client.accounts.get({
+    access_token: ACCESS_TOKEN,
+  });
+  ACCOUNT_ID = accountsResponse.accounts[0].account_id;
 
-      const transferAuthorizationCreateResponse = await client.transfer.authorization.create({
-        access_token: ACCESS_TOKEN,
-        account_id: ACCOUNT_ID,
-        type: 'debit',
-        network: 'ach',
-        amount: '1.00',
-        ach_class: 'ppd',
-        // Use a unique key per authorization, and send the same key when retrying it, so a retry can't create a duplicate transfer.
-        idempotency_key: uuidv4(),
-        user: {
-          legal_name: 'FirstName LastName',
-          email_address: 'foobar@email.com',
-          address: {
-            street: '123 Main St.',
-            city: 'San Francisco',
-            region: 'CA',
-            postal_code: '94053',
-            country: 'US',
-          },
-        },
-      });
-      prettyPrintResponse(transferAuthorizationCreateResponse);
-      AUTHORIZATION_ID = transferAuthorizationCreateResponse.authorization.id;
-      response.json(transferAuthorizationCreateResponse);
-    })
-    .catch(next);
+  const transferAuthorizationCreateResponse = await client.transfer.authorization.create({
+    access_token: ACCESS_TOKEN,
+    account_id: ACCOUNT_ID,
+    type: 'debit',
+    network: 'ach',
+    amount: '1.00',
+    ach_class: 'ppd',
+    // Use a unique key per authorization, and send the same key when retrying it, so a retry can't create a duplicate transfer.
+    idempotency_key: uuidv4(),
+    user: {
+      legal_name: 'FirstName LastName',
+      email_address: 'foobar@email.com',
+      address: {
+        street: '123 Main St.',
+        city: 'San Francisco',
+        region: 'CA',
+        postal_code: '94053',
+        country: 'US',
+      },
+    },
+  });
+  prettyPrintResponse(transferAuthorizationCreateResponse);
+  AUTHORIZATION_ID = transferAuthorizationCreateResponse.authorization.id;
+  response.json(transferAuthorizationCreateResponse);
 });
 
 
-app.get('/api/transfer_create', function (request, response, next) {
-  Promise.resolve()
-    .then(async function () {
-      const transferCreateResponse = await client.transfer.create({
-        access_token: ACCESS_TOKEN,
-        account_id: ACCOUNT_ID,
-        authorization_id: AUTHORIZATION_ID,
-        description: 'Debit',
-      });
-      prettyPrintResponse(transferCreateResponse);
-      TRANSFER_ID = transferCreateResponse.transfer.id
-      response.json({
-        error: null,
-        transfer: transferCreateResponse.transfer,
-      });
-    })
-    .catch(next);
+app.get('/api/transfer_create', async function (request, response) {
+  const transferCreateResponse = await client.transfer.create({
+    access_token: ACCESS_TOKEN,
+    account_id: ACCOUNT_ID,
+    authorization_id: AUTHORIZATION_ID,
+    description: 'Debit',
+  });
+  prettyPrintResponse(transferCreateResponse);
+  TRANSFER_ID = transferCreateResponse.transfer.id
+  response.json({
+    error: null,
+    transfer: transferCreateResponse.transfer,
+  });
 });
 
-app.get('/api/signal_evaluate', function (request, response, next) {
-  Promise.resolve()
-    .then(async function () {
-      const accountsResponse = await client.accounts.get({
-        access_token: ACCESS_TOKEN,
-      });
-      ACCOUNT_ID = accountsResponse.accounts[0].account_id;
+app.get('/api/signal_evaluate', async function (request, response) {
+  const accountsResponse = await client.accounts.get({
+    access_token: ACCESS_TOKEN,
+  });
+  ACCOUNT_ID = accountsResponse.accounts[0].account_id;
 
-      // Generate unique transaction ID using timestamp and random component
-      const clientTransactionId = `txn-${Date.now()}-${Math.random().toString(36).substring(2, 10)}`;
+  // Generate unique transaction ID using timestamp and random component
+  const clientTransactionId = `txn-${Date.now()}-${Math.random().toString(36).substring(2, 10)}`;
 
-      const signalEvaluateRequest = {
-        access_token: ACCESS_TOKEN,
-        account_id: ACCOUNT_ID,
-        client_transaction_id: clientTransactionId,
-        amount: 100.00,
-      };
+  const signalEvaluateRequest = {
+    access_token: ACCESS_TOKEN,
+    account_id: ACCOUNT_ID,
+    client_transaction_id: clientTransactionId,
+    amount: 100.00,
+  };
 
-      if (SIGNAL_RULESET_KEY) {
-        signalEvaluateRequest.ruleset_key = SIGNAL_RULESET_KEY;
-      }
+  if (SIGNAL_RULESET_KEY) {
+    signalEvaluateRequest.ruleset_key = SIGNAL_RULESET_KEY;
+  }
 
-      const signalEvaluateResponse = await client.signal.evaluate(signalEvaluateRequest);
-      prettyPrintResponse(signalEvaluateResponse);
-      response.json(signalEvaluateResponse);
-    })
-    .catch(next);
+  const signalEvaluateResponse = await client.signal.evaluate(signalEvaluateRequest);
+  prettyPrintResponse(signalEvaluateResponse);
+  response.json(signalEvaluateResponse);
 });
 
 // Report settings shared by /link/token/create and /cra/report/get.
@@ -821,39 +752,27 @@ const getCraPdfOrNull = async (addOns) => {
 };
 
 // Retrieve the CRA Base Report and a PDF of it
-app.get('/api/cra/get_base_report', function (request, response, next) {
-  Promise.resolve()
-    .then(async function () {
-      const getResponse = await getCraReport(Plaid.Products.CraBaseReport);
-      prettyPrintResponse(getResponse);
-      response.json({ report: getResponse.report, pdf: await getCraPdfOrNull() });
-    })
-    .catch(next);
+app.get('/api/cra/get_base_report', async function (request, response) {
+  const getResponse = await getCraReport(Plaid.Products.CraBaseReport);
+  prettyPrintResponse(getResponse);
+  response.json({ report: getResponse.report, pdf: await getCraPdfOrNull() });
 });
 
 // Retrieve CRA Income Insights and a PDF of the report with Income Insights
-app.get('/api/cra/get_income_insights', function (request, response, next) {
-  Promise.resolve()
-    .then(async function () {
-      const getResponse = await getCraReport(Plaid.Products.CraIncomeInsights);
-      prettyPrintResponse(getResponse);
-      response.json({
-        report: getResponse.report,
-        pdf: await getCraPdfOrNull([Plaid.Products.CraIncomeInsights]),
-      });
-    })
-    .catch(next);
+app.get('/api/cra/get_income_insights', async function (request, response) {
+  const getResponse = await getCraReport(Plaid.Products.CraIncomeInsights);
+  prettyPrintResponse(getResponse);
+  response.json({
+    report: getResponse.report,
+    pdf: await getCraPdfOrNull([Plaid.Products.CraIncomeInsights]),
+  });
 });
 
 // Retrieve CRA Partner Insights
-app.get('/api/cra/get_partner_insights', function (request, response, next) {
-  Promise.resolve()
-    .then(async function () {
-      const getResponse = await getCraReport(Plaid.Products.CraPrism);
-      prettyPrintResponse(getResponse);
-      response.json(getResponse);
-    })
-    .catch(next);
+app.get('/api/cra/get_partner_insights', async function (request, response) {
+  const getResponse = await getCraReport(Plaid.Products.CraPrism);
+  prettyPrintResponse(getResponse);
+  response.json(getResponse);
 });
 
 // Since this quickstart does not support webhooks, this function can be used to poll
@@ -891,7 +810,7 @@ const pollWithRetries = (
       });
   });
 
-app.post('/api/link_exit_error', function (request, response, next) {
+app.post('/api/link_exit_error', function (request, response) {
   console.log('[Link Exit Error (frontend)]');
   console.log(util.inspect(request.body, { colors: true, depth: 4 }));
   response.json({ status: 'logged' });
