@@ -13,7 +13,7 @@
   "repository": "https://github.com/plaid/quickstart",
   "license": "ISC",
   "engines": {
-    "node": ">=24"
+    "node": ">=22"
   },
   "dependencies": {
     "cors": "^2.8.6",
